@@ -5,20 +5,20 @@
 
 ```
 Airflow task fail
-    │ on_failure_callback (rca.callbacks.airflow_on_failure_callback)
-    ▼
-Redis Stream "rca:tasks"  (consumer group "rca-workers")
-    │
-    ▼
+ │ on_failure_callback (rca.callbacks.airflow_on_failure_callback)
+ ▼
+Redis Stream "rca:tasks" (consumer group "rca-workers")
+ │
+ ▼
 RCA Worker (rca.worker)
-    ├─ pre-fetch task log từ ES (last 200 dòng quanh fail)
-    ├─ render system + user prompt
-    ├─ OpenAI GPT-4o tool-use loop (max 5 turn)
-    │     tools: search_logs, get_dag_run_history,
-    │            get_spark_app_logs, get_hdfs_block_events
-    ├─ final structured output → RCAReport (pydantic)
-    ├─ ES data stream "rca-reports"          (cho Story 4 dashboard)
-    └─ Redis Stream "rca:results"            (cho Story 3 alerting)
+ ├─ pre-fetch task log từ ES (last 200 dòng quanh fail)
+ ├─ render system + user prompt
+ ├─ OpenAI GPT-4o tool-use loop (max 5 turn)
+ │ tools: search_logs, get_dag_run_history,
+ │ get_spark_app_logs, get_hdfs_block_events
+ ├─ final structured output → RCAReport (pydantic)
+ ├─ ES data stream "rca-reports" (cho Story 4 dashboard)
+ └─ Redis Stream "rca:results" (cho Story 3 alerting)
 ```
 
 ---
@@ -42,21 +42,21 @@ RCA Worker (rca.worker)
 
 ```bash
 curl -u elastic:$ES_ADMIN_PASS -X POST "$ES_URL/_security/role/rca_agent" \
-  -H 'Content-Type: application/json' -d '{
-    "cluster": ["monitor"],
-    "indices": [
-      { "names": ["logs-airflow-*","logs-spark-*","logs-hdfs-*"],
-        "privileges": ["read","view_index_metadata"] },
-      { "names": ["rca-reports","rca-reports*"],
-        "privileges": ["create_doc","create_index","auto_configure","view_index_metadata","write"] }
-    ]
-  }'
+ -H 'Content-Type: application/json' -d '{
+ "cluster": ["monitor"],
+ "indices": [
+ { "names": ["logs-airflow-*","logs-spark-*","logs-hdfs-*"],
+ "privileges": ["read","view_index_metadata"] },
+ { "names": ["rca-reports","rca-reports*"],
+ "privileges": ["create_doc","create_index","auto_configure","view_index_metadata","write"] }
+ ]
+ }'
 
 curl -u elastic:$ES_ADMIN_PASS -X POST "$ES_URL/_security/user/rca_agent" \
-  -H 'Content-Type: application/json' -d "{
-    \"password\": \"$RCA_ES_PASSWORD\",
-    \"roles\": [\"rca_agent\"]
-  }"
+ -H 'Content-Type: application/json' -d "{
+ \"password\": \"$RCA_ES_PASSWORD\",
+ \"roles\": [\"rca_agent\"]
+ }"
 ```
 
 ### 1.2. PUT `rca-reports` data stream template
@@ -64,7 +64,7 @@ curl -u elastic:$ES_ADMIN_PASS -X POST "$ES_URL/_security/user/rca_agent" \
 ```bash
 cd /opt/ai-observability
 ES_URL=https://es-node-1:9200 ES_USER=elastic ES_PASS=$ES_ADMIN_PASS \
-  ./deploy/bootstrap-es.sh
+ ./deploy/bootstrap-es.sh
 # bootstrap-es.sh đã include rca-reports (xem step 5 trong script)
 ```
 
@@ -94,7 +94,7 @@ cd /tmp/ai-observability
 
 OPENAI_API_KEY=sk-... \
 RCA_ES_PASSWORD=$(vault kv get -field=password secret/ai-observability/rca_agent) \
-RCA_REDIS_URL=redis://redis-1.kv-dwh-prod:6379/2 \
+RCA_REDIS_URL=redis://redis-1.dwh-prod:6379/2 \
 RCA_ES_HOSTS=https://es-node-1:9200,https://es-node-2:9200,https://es-node-3:9200 \
 RCA_OPENAI_MODEL=gpt-4o-2024-08-06 \
 sudo -E ./deploy/install-rca-worker.sh
@@ -125,23 +125,23 @@ Trên mỗi Airflow worker + scheduler node:
 ### 3.1. Cài Python package nhẹ
 ```bash
 sudo -u airflow $AIRFLOW_HOME/.venv/bin/pip install \
-  "ai-observability[airflow] @ git+https://git.kiotviet.com/data/ai-observability.git"
+ "ai-observability[airflow] @ git+https://git.example.com/data/ai-observability.git"
 # Kéo về redis + structlog + pydantic, không kéo openai/elasticsearch
 ```
 
 ### 3.2. Drop `airflow_local_settings.py`
 ```bash
 sudo install -m 0644 -o airflow -g airflow \
-  /tmp/ai-observability/airflow_plugin/airflow_local_settings.py \
-  $AIRFLOW_HOME/config/airflow_local_settings.py
+ /tmp/ai-observability/airflow_plugin/airflow_local_settings.py \
+ $AIRFLOW_HOME/config/airflow_local_settings.py
 ```
 
 ### 3.3. Set env vars trên worker/scheduler
 Edit `/etc/default/airflow` (hoặc systemd EnvironmentFile):
 ```bash
-RCA_REDIS_URL=redis://redis-1.kv-dwh-prod:6379/2
+RCA_REDIS_URL=redis://redis-1.dwh-prod:6379/2
 RCA_REDIS_STREAM_TASKS=rca:tasks
-RCA_CLUSTER_LABEL=kv-dwh-prod
+RCA_CLUSTER_LABEL=dwh-prod
 RCA_ENV_LABEL=prod
 ```
 
@@ -155,11 +155,11 @@ Trigger 1 DAG có task `BashOperator` chạy `exit 1`:
 ```bash
 airflow dags trigger rca_smoke_test
 sleep 60
-redis-cli -u $RCA_REDIS_URL XLEN rca:tasks       # > 0
-redis-cli -u $RCA_REDIS_URL XLEN rca:results     # > 0 sau khi worker xong
+redis-cli -u $RCA_REDIS_URL XLEN rca:tasks # > 0
+redis-cli -u $RCA_REDIS_URL XLEN rca:results # > 0 sau khi worker xong
 curl -u $ES_USER:$ES_PASS "$ES_URL/rca-reports/_search?size=1&pretty" \
-  -H 'Content-Type: application/json' -d '{"sort":[{"@timestamp":"desc"}]}' \
-  | jq '.hits.hits[0]._source | {rca_id,dag_id,task_id,root_cause_category,severity,confidence,summary}'
+ -H 'Content-Type: application/json' -d '{"sort":[{"@timestamp":"desc"}]}' \
+ | jq '.hits.hits[0]._source | {rca_id,dag_id,task_id,root_cause_category,severity,confidence,summary}'
 ```
 
 ---
@@ -182,17 +182,17 @@ Lệnh interactive: in mỗi RCA report chưa label, ask user chọn category đ
 ### 4.3. Đo trend accuracy theo tuần
 ```bash
 curl -sS -u $ES_USER:$ES_PASS "$ES_URL/rca-reports/_search?size=0" \
-  -H 'Content-Type: application/json' -d '{
-    "query": { "exists": { "field": "validation.human_label" } },
-    "aggs": {
-      "weekly": {
-        "date_histogram": { "field": "@timestamp", "calendar_interval": "week" },
-        "aggs": {
-          "accuracy": { "avg": { "field": "validation.human_correct" } }
-        }
-      }
-    }
-  }' | jq '.aggregations.weekly.buckets'
+ -H 'Content-Type: application/json' -d '{
+ "query": { "exists": { "field": "validation.human_label" } },
+ "aggs": {
+ "weekly": {
+ "date_histogram": { "field": "@timestamp", "calendar_interval": "week" },
+ "aggs": {
+ "accuracy": { "avg": { "field": "validation.human_correct" } }
+ }
+ }
+ }
+ }' | jq '.aggregations.weekly.buckets'
 ```
 
 ---
@@ -217,7 +217,7 @@ curl -sS -u $ES_USER:$ES_PASS "$ES_URL/rca-reports/_search?size=0" \
 ```bash
 # Pending message > 10 phút sẽ tự reclaim mỗi 60s; nếu reclaim cũng fail → manual:
 redis-cli XPENDING rca:tasks rca-workers - + 10
-redis-cli XACK rca:tasks rca-workers <msg_id>   # discard
+redis-cli XACK rca:tasks rca-workers <msg_id> # discard
 # hoặc redeliver:
 redis-cli XCLAIM rca:tasks rca-workers <new_consumer> 0 <msg_id>
 ```
@@ -233,11 +233,11 @@ Thấy token tăng đột ngột:
 ```bash
 # Top spending DAG trong 24h
 curl -sS -u $ES_USER:$ES_PASS "$ES_URL/rca-reports/_search?size=0" \
-  -d '{
-    "query":{"range":{"@timestamp":{"gte":"now-1d"}}},
-    "aggs":{"by_dag":{"terms":{"field":"dag_id","size":10},
-      "aggs":{"tokens":{"sum":{"field":"prompt_tokens"}}}}}
-  }' | jq '.aggregations.by_dag.buckets'
+ -d '{
+ "query":{"range":{"@timestamp":{"gte":"now-1d"}}},
+ "aggs":{"by_dag":{"terms":{"field":"dag_id","size":10},
+ "aggs":{"tokens":{"sum":{"field":"prompt_tokens"}}}}}
+ }' | jq '.aggregations.by_dag.buckets'
 ```
 Nếu 1 DAG chiếm >50% token → có thể có failure loop, suggest đặt circuit breaker (vd skip RCA nếu cùng dag+task fail >5 lần/h — TBD trong Story 3).
 

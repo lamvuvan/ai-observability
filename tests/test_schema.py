@@ -30,7 +30,7 @@ def test_rca_task_minimal_valid():
         hostname="h",
     )
     assert t.map_index == -1
-    assert t.cluster == "kv-dwh-prod"
+    assert t.cluster == "dwh-prod"
 
 
 def test_rca_task_rejects_unknown_field():

@@ -3,11 +3,11 @@
 # Idempotent: nếu đã tồn tại (cùng name) thì update.
 #
 # Usage:
-#   KIBANA_URL=https://kibana.kv-dwh-prod \
-#   KIBANA_USER=elastic KIBANA_PASS=xxx \
-#   ALERTER_WEBHOOK_URL=http://alerter.internal:8088/webhook/proactive \
-#   ALERTER_WEBHOOK_TOKEN=$(cat /etc/alerter/webhook.token) \
-#   ./kibana/import-rules.sh
+# KIBANA_URL=https://kibana.dwh-prod \
+# KIBANA_USER=elastic KIBANA_PASS=xxx \
+# ALERTER_WEBHOOK_URL=http://alerter.internal:8088/webhook/proactive \
+# ALERTER_WEBHOOK_TOKEN=$(cat /etc/alerter/webhook.token) \
+# ./kibana/import-rules.sh
 
 set -euo pipefail
 
@@ -27,12 +27,12 @@ fail() { printf '\033[1;31m[kibana-import:error]\033[0m %s\n' "$*" >&2; exit 1; 
 log "Looking up existing connector by name…"
 CONN_NAME="ai-observability alerter webhook"
 CONN_ID=$(curl "${KBN[@]}" "${KIBANA_URL}/api/actions/connectors" \
-  | python3 -c "
+ | python3 -c "
 import sys, json
 data = json.load(sys.stdin)
 for c in data:
-    if c.get('name') == sys.argv[1]:
-        print(c['id']); break
+ if c.get('name') == sys.argv[1]:
+ print(c['id']); break
 " "$CONN_NAME" || true)
 
 CONN_BODY=$(python3 -c "
@@ -42,66 +42,66 @@ tpl['config']['url'] = os.environ['ALERTER_WEBHOOK_URL']
 tpl['config']['headers']['Authorization'] = 'Bearer ' + os.environ['ALERTER_WEBHOOK_TOKEN']
 print(json.dumps(tpl))
 " REPO_ROOT="$REPO_ROOT" ALERTER_WEBHOOK_URL="$ALERTER_WEBHOOK_URL" \
-   ALERTER_WEBHOOK_TOKEN="$ALERTER_WEBHOOK_TOKEN")
+ ALERTER_WEBHOOK_TOKEN="$ALERTER_WEBHOOK_TOKEN")
 
 if [[ -z "$CONN_ID" ]]; then
-  log "Creating connector"
-  CONN_ID=$(curl "${KBN[@]}" -X POST "${KIBANA_URL}/api/actions/connector" -d "$CONN_BODY" \
-            | python3 -c "import sys, json; print(json.load(sys.stdin)['id'])")
+ log "Creating connector"
+ CONN_ID=$(curl "${KBN[@]}" -X POST "${KIBANA_URL}/api/actions/connector" -d "$CONN_BODY" \
+ | python3 -c "import sys, json; print(json.load(sys.stdin)['id'])")
 else
-  log "Updating connector ${CONN_ID}"
-  # PUT phải bỏ field connector_type_id (Kibana từ chối update)
-  PUT_BODY=$(echo "$CONN_BODY" | python3 -c "
+ log "Updating connector ${CONN_ID}"
+ # PUT phải bỏ field connector_type_id (Kibana từ chối update)
+ PUT_BODY=$(echo "$CONN_BODY" | python3 -c "
 import json, sys
 d = json.load(sys.stdin)
 d.pop('connector_type_id', None)
 print(json.dumps(d))
 ")
-  curl "${KBN[@]}" -X PUT "${KIBANA_URL}/api/actions/connector/${CONN_ID}" -d "$PUT_BODY" >/dev/null
+ curl "${KBN[@]}" -X PUT "${KIBANA_URL}/api/actions/connector/${CONN_ID}" -d "$PUT_BODY" >/dev/null
 fi
 log "connector_id=${CONN_ID}"
 
 # --- 2. Rules --------------------------------------------------------------
 import_rule() {
-  local rule_file=$1
-  local name
-  name=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['name'])" "$rule_file")
-  log "Looking up rule: $name"
-  local existing
-  existing=$(curl "${KBN[@]}" "${KIBANA_URL}/api/alerting/rules/_find?search_fields=name&search=$(python3 -c 'import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))' "$name")" \
-             | python3 -c "
+ local rule_file=$1
+ local name
+ name=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['name'])" "$rule_file")
+ log "Looking up rule: $name"
+ local existing
+ existing=$(curl "${KBN[@]}" "${KIBANA_URL}/api/alerting/rules/_find?search_fields=name&search=$(python3 -c 'import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))' "$name")" \
+ | python3 -c "
 import sys, json
 d = json.load(sys.stdin)
 for r in d.get('data', []):
-    if r['name'] == sys.argv[1]:
-        print(r['id']); break
+ if r['name'] == sys.argv[1]:
+ print(r['id']); break
 " "$name" || true)
 
-  local body
-  body=$(python3 -c "
+ local body
+ body=$(python3 -c "
 import json, os, sys
 tpl = json.load(open(sys.argv[1]))
 # Inject connector id
 for a in tpl.get('actions', []):
-    if a.get('id') == '\${ALERTER_CONNECTOR_ID}':
-        a['id'] = os.environ['CONN_ID']
+ if a.get('id') == '\${ALERTER_CONNECTOR_ID}':
+ a['id'] = os.environ['CONN_ID']
 print(json.dumps(tpl))
 " "$rule_file")
 
-  if [[ -z "$existing" ]]; then
-    log "Creating rule $name"
-    curl "${KBN[@]}" -X POST "${KIBANA_URL}/api/alerting/rule" -d "$body" >/dev/null
-  else
-    log "Updating rule $name (id=$existing)"
-    # PUT cần body khác (không chứa rule_type_id, consumer)
-    upd=$(echo "$body" | python3 -c "
+ if [[ -z "$existing" ]]; then
+ log "Creating rule $name"
+ curl "${KBN[@]}" -X POST "${KIBANA_URL}/api/alerting/rule" -d "$body" >/dev/null
+ else
+ log "Updating rule $name (id=$existing)"
+ # PUT cần body khác (không chứa rule_type_id, consumer)
+ upd=$(echo "$body" | python3 -c "
 import json, sys
 d = json.load(sys.stdin)
 keep = {'name','tags','schedule','params','actions'}
 print(json.dumps({k: v for k, v in d.items() if k in keep}))
 ")
-    curl "${KBN[@]}" -X PUT "${KIBANA_URL}/api/alerting/rule/${existing}" -d "$upd" >/dev/null
-  fi
+ curl "${KBN[@]}" -X PUT "${KIBANA_URL}/api/alerting/rule/${existing}" -d "$upd" >/dev/null
+ fi
 }
 
 export CONN_ID

@@ -4,26 +4,26 @@
 **Tiền đề**: Story 1 (log → ES) + Story 2 (RCA worker emit `rca:results`) đã chạy.
 
 ```
-┌────────────────────────────────┐    ┌────────────────────────────────┐
-│ RCA Worker (Story 2)           │    │ Kibana alerting rules          │
-│   emit RCAResultEvent          │    │   3 rule: DAG spike, HDFS,     │
-│   → Redis stream `rca:results` │    │   Spark OOM cluster-wide       │
-└──────────────┬─────────────────┘    └──────────┬─────────────────────┘
-               │                                 │ POST /webhook/proactive
-               │ XREADGROUP                      │ Bearer token
-               ▼                                 ▼
-        ┌───────────────────────────────────────────────┐
-        │              alerter (1 service)              │
-        │  ┌─────────────┐  ┌─────────────────────────┐ │
-        │  │ Sources     │→ │ AlertProcessor          │ │
-        │  │ normalizer  │  │  router → dedup → notify│ │
-        │  └─────────────┘  └────────┬────────────────┘ │
-        │                            │                  │
-        │     ┌──────────────┬───────┴──────┬─────────┐ │
-        │     ▼              ▼              ▼         ▼ │
-        │   Slack         Jira          ES audit   ES state│
-        │   webhook    REST v3 ADF    alerts-events alerts-state│
-        └───────────────────────────────────────────────┘
+┌────────────────────────────────┐ ┌────────────────────────────────┐
+│ RCA Worker (Story 2) │ │ Kibana alerting rules │
+│ emit RCAResultEvent │ │ 3 rule: DAG spike, HDFS, │
+│ → Redis stream `rca:results` │ │ Spark OOM cluster-wide │
+└──────────────┬─────────────────┘ └──────────┬─────────────────────┘
+ │ │ POST /webhook/proactive
+ │ XREADGROUP │ Bearer token
+ ▼ ▼
+ ┌───────────────────────────────────────────────┐
+ │ alerter (1 service) │
+ │ ┌─────────────┐ ┌─────────────────────────┐ │
+ │ │ Sources │→ │ AlertProcessor │ │
+ │ │ normalizer │ │ router → dedup → notify│ │
+ │ └─────────────┘ └────────┬────────────────┘ │
+ │ │ │
+ │ ┌──────────────┬───────┴──────┬─────────┐ │
+ │ ▼ ▼ ▼ ▼ │
+ │ Slack Jira ES audit ES state│
+ │ webhook REST v3 ADF alerts-events alerts-state│
+ └───────────────────────────────────────────────┘
 ```
 
 ---
@@ -47,17 +47,17 @@
 
 ```bash
 curl -u elastic:$ES_ADMIN_PASS -X POST "$ES_URL/_security/role/alerter_writer" \
-  -H 'Content-Type: application/json' -d '{
-    "cluster": ["monitor"],
-    "indices": [
-      { "names": ["rca-reports*"], "privileges": ["read","view_index_metadata"] },
-      { "names": ["alerts-events*","alerts-state"],
-        "privileges": ["create_doc","create_index","auto_configure","view_index_metadata","write","read","manage"] }
-    ]
-  }'
+ -H 'Content-Type: application/json' -d '{
+ "cluster": ["monitor"],
+ "indices": [
+ { "names": ["rca-reports*"], "privileges": ["read","view_index_metadata"] },
+ { "names": ["alerts-events*","alerts-state"],
+ "privileges": ["create_doc","create_index","auto_configure","view_index_metadata","write","read","manage"] }
+ ]
+ }'
 
 curl -u elastic:$ES_ADMIN_PASS -X POST "$ES_URL/_security/user/alerter_writer" \
-  -d "{\"password\": \"$ALERTER_ES_PASSWORD\", \"roles\": [\"alerter_writer\"]}"
+ -d "{\"password\": \"$ALERTER_ES_PASSWORD\", \"roles\": [\"alerter_writer\"]}"
 ```
 
 ### 1.2. PUT ES templates
@@ -84,7 +84,7 @@ Atlassian → Profile → Security → API tokens → Create. Token dùng cùng 
 ### 1.5. Sinh webhook token cho Kibana → alerter
 ```bash
 ALERTER_WEBHOOK_TOKEN=$(openssl rand -hex 32)
-echo "$ALERTER_WEBHOOK_TOKEN" > /tmp/alerter-webhook.token  # lưu Vault
+echo "$ALERTER_WEBHOOK_TOKEN" > /tmp/alerter-webhook.token # lưu Vault
 ```
 
 ---
@@ -95,15 +95,15 @@ Trên 1 node (có thể chung node với RCA worker):
 
 ```bash
 ALERTER_SLACK_WEBHOOK_URL='https://hooks.slack.com/services/T.../B.../X' \
-ALERTER_JIRA_BASE_URL='https://kiotviet.atlassian.net' \
-ALERTER_JIRA_EMAIL='ai-bot@kiotviet.com' \
+ALERTER_JIRA_BASE_URL='https://example.atlassian.net' \
+ALERTER_JIRA_EMAIL='ai-bot@example.com' \
 ALERTER_JIRA_API_TOKEN=$(vault kv get -field=token secret/jira/api-bot) \
 ALERTER_JIRA_PROJECT_KEY=DATA \
 ALERTER_JIRA_ISSUE_TYPE=Bug \
 ALERTER_WEBHOOK_TOKEN=$(cat /tmp/alerter-webhook.token) \
 ALERTER_ES_PASSWORD=$(vault kv get -field=password secret/ai-observability/alerter_writer) \
-ALERTER_KIBANA_BASE_URL='https://kibana.kv-dwh-prod' \
-RCA_REDIS_URL=redis://redis-1.kv-dwh-prod:6379/0 \
+ALERTER_KIBANA_BASE_URL='https://kibana.dwh-prod' \
+RCA_REDIS_URL=redis://redis-1.dwh-prod:6379/0 \
 sudo -E ./deploy/install-alerter.sh
 ```
 
@@ -117,9 +117,9 @@ Script:
 Verify:
 ```bash
 systemctl status alerter --no-pager
-curl -sS http://$(hostname -s):8088/healthz   # → {"status":"ok"}
-curl -sS -u $ES_USER:$ES_PASS http://$(hostname -s):8088/readyz  # check ES + Redis connection
-journalctl -u alerter -n 50 --no-pager        # see "alerter_wsgi_app_ready"
+curl -sS http://$(hostname -s):8088/healthz # → {"status":"ok"}
+curl -sS -u $ES_USER:$ES_PASS http://$(hostname -s):8088/readyz # check ES + Redis connection
+journalctl -u alerter -n 50 --no-pager # see "alerter_wsgi_app_ready"
 ```
 
 ---
@@ -135,7 +135,7 @@ curl -u $KIBANA_USER:$KIBANA_PASS $KIBANA_URL/api/alerting/rule_types | jq '.[] 
 ### 3.2. Import 3 rule + connector
 
 ```bash
-KIBANA_URL=https://kibana.kv-dwh-prod \
+KIBANA_URL=https://kibana.dwh-prod \
 KIBANA_USER=elastic KIBANA_PASS=$KIBANA_ADMIN_PASS \
 ALERTER_WEBHOOK_URL=http://alerter.internal:8088/webhook/proactive \
 ALERTER_WEBHOOK_TOKEN=$(cat /tmp/alerter-webhook.token) \
@@ -162,10 +162,10 @@ Kibana → Stack Management → Rules → tìm tag `ai-observability`:
 
 | Severity | Slack | Jira | Slack mention | Jira priority |
 |----------|-------|------|---------------|---------------|
-| CRITICAL | ✅    | ✅   | `<!here>`     | Highest       |
-| HIGH     | ✅    | ✅   | —             | High          |
-| MEDIUM   | ✅    | ❌   | —             | —             |
-| LOW      | ❌    | ❌   | —             | (chỉ ghi audit ES `alerts-events`) |
+| CRITICAL | ✅ | ✅ | `<!here>` | Highest |
+| HIGH | ✅ | ✅ | — | High |
+| MEDIUM | ✅ | ❌ | — | — |
+| LOW | ❌ | ❌ | — | (chỉ ghi audit ES `alerts-events`) |
 
 **Dedup cooldown**: 1h. Trong cửa sổ này, fire lặp lại sẽ:
 - Slack: post follow-up vào thread cũ (nếu webhook app có scope `chat:write`)
@@ -188,8 +188,8 @@ redis-cli -u $RCA_REDIS_URL XLEN rca:results
 # Jira project DATA có ticket mới với label `severity-high`, `category-...`
 # ES audit:
 curl -sS -u $ES_USER:$ES_PASS "$ES_URL/alerts-events/_search?size=1&pretty" \
-  -H 'Content-Type: application/json' \
-  -d '{"sort":[{"@timestamp":"desc"}],"query":{"term":{"source":"rca"}}}'
+ -H 'Content-Type: application/json' \
+ -d '{"sort":[{"@timestamp":"desc"}],"query":{"term":{"source":"rca"}}}'
 ```
 
 ### 5.2. Continuation (cùng DAG fail lần 2 trong 1h)
@@ -203,8 +203,8 @@ Chạy lại task fail. Sau ~30s:
 Inject log lỗi giả vào Airflow log để rule "DAG failure rate spike" fire:
 ```bash
 for i in $(seq 1 10); do
-  echo "[2026-04-21T03:15:0${i}+00:00] {airflow.task} ERROR - synthetic" \
-    >> /opt/airflow/logs/dag_id=etl_synthetic/run_id=test/task_id=t/attempt=1.log
+ echo "[2026-04-21T03:15:0${i}+00:00] {airflow.task} ERROR - synthetic" \
+ >> /opt/airflow/logs/dag_id=etl_synthetic/run_id=test/task_id=t/attempt=1.log
 done
 # Đợi rule schedule (5 phút) → alert tới Slack `[Proactive] DAG failure rate spike`
 ```
@@ -244,7 +244,7 @@ redis-cli GET "alert_dedup:rca:dag=X:task=Y:cat=resource_exhaustion"
 ```bash
 # Tắt Jira
 sudo sed -i 's/^ALERTER_JIRA_DRY_RUN=.*/ALERTER_JIRA_DRY_RUN=true/' /etc/default/alerter \
-  || echo 'ALERTER_JIRA_DRY_RUN=true' | sudo tee -a /etc/default/alerter
+ || echo 'ALERTER_JIRA_DRY_RUN=true' | sudo tee -a /etc/default/alerter
 sudo systemctl restart alerter
 # Bật lại: set false hoặc xoá dòng
 ```
@@ -255,22 +255,22 @@ Audit doc vẫn ghi nhận `skip_reason=jira_dry_run` để truy vết.
 ```bash
 # Khi incident closed, đóng state để fire mới mở ticket mới ngay (không chờ cooldown)
 curl -sS -u $ES_USER:$ES_PASS -X POST $ES_URL/alerts-state/_update/<dedup_key> \
-  -H 'Content-Type: application/json' \
-  -d '{"doc":{"state":"CLOSED"}}'
+ -H 'Content-Type: application/json' \
+ -d '{"doc":{"state":"CLOSED"}}'
 redis-cli DEL "alert_dedup:<dedup_key>"
 ```
 
 ### 6.6. Replay alerts từ ES (forensics)
 ```bash
 curl -sS -u $ES_USER:$ES_PASS "$ES_URL/alerts-events/_search?size=20&pretty" \
-  -H 'Content-Type: application/json' \
-  -d '{
-    "sort":[{"@timestamp":"desc"}],
-    "query":{"bool":{"filter":[
-      {"term":{"dag_id":"etl_sales_daily"}},
-      {"range":{"@timestamp":{"gte":"now-7d"}}}
-    ]}}
-  }'
+ -H 'Content-Type: application/json' \
+ -d '{
+ "sort":[{"@timestamp":"desc"}],
+ "query":{"bool":{"filter":[
+ {"term":{"dag_id":"etl_sales_daily"}},
+ {"range":{"@timestamp":{"gte":"now-7d"}}}
+ ]}}
+ }'
 ```
 
 ---
@@ -287,7 +287,7 @@ sudo systemctl stop alerter
 Kibana UI → Stack Management → Rules → bulk disable. Hoặc:
 ```bash
 for id in $(curl -sS -u $KIBANA_USER:$KIBANA_PASS "$KIBANA_URL/api/alerting/rules/_find?search=ai-observability" | jq -r '.data[].id'); do
-  curl -sS -u $KIBANA_USER:$KIBANA_PASS -X POST "$KIBANA_URL/api/alerting/rule/$id/_disable" -H "kbn-xsrf: true"
+ curl -sS -u $KIBANA_USER:$KIBANA_PASS -X POST "$KIBANA_URL/api/alerting/rule/$id/_disable" -H "kbn-xsrf: true"
 done
 ```
 

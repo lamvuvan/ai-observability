@@ -3,20 +3,20 @@
 # Idempotent.
 #
 # Usage:
-#   OPENAI_API_KEY=sk-... \
-#   RCA_ES_PASSWORD=xxx \
-#   RCA_REDIS_URL=redis://redis-1.kv-dwh-prod:6379/0 \
-#   sudo -E ./deploy/install-rca-worker.sh
+# OPENAI_API_KEY=sk-... \
+# RCA_ES_PASSWORD=xxx \
+# RCA_REDIS_URL=redis://redis-1.dwh-prod:6379/0 \
+# sudo -E ./deploy/install-rca-worker.sh
 
 set -euo pipefail
 
 : "${OPENAI_API_KEY:?OPENAI_API_KEY required}"
 : "${RCA_ES_PASSWORD:?RCA_ES_PASSWORD required (mapped to ES_PASSWORD env)}"
-: "${RCA_REDIS_URL:=redis://redis-1.kv-dwh-prod:6379/0}"
+: "${RCA_REDIS_URL:=redis://redis-1.dwh-prod:6379/0}"
 : "${RCA_ES_HOSTS:=https://es-node-1:9200,https://es-node-2:9200,https://es-node-3:9200}"
 : "${RCA_ES_USERNAME:=rca_agent}"
 : "${RCA_OPENAI_MODEL:=gpt-4o-2024-08-06}"
-: "${RCA_CLUSTER_LABEL:=kv-dwh-prod}"
+: "${RCA_CLUSTER_LABEL:=dwh-prod}"
 : "${RCA_ENV_LABEL:=prod}"
 
 INSTALL_DIR="/opt/ai-observability"
@@ -27,21 +27,21 @@ log() { printf '\033[1;34m[install-rca]\033[0m %s\n' "$*"; }
 
 # 1. User + dirs
 if ! id "$USER_NAME" &>/dev/null; then
-  log "Creating system user $USER_NAME"
-  useradd --system --no-create-home --shell /usr/sbin/nologin "$USER_NAME"
+ log "Creating system user $USER_NAME"
+ useradd --system --no-create-home --shell /usr/sbin/nologin "$USER_NAME"
 fi
 install -d -o "$USER_NAME" -g "$USER_NAME" -m 0755 "$INSTALL_DIR" /var/log/rca-worker
 
 # 2. Sync code
 log "Syncing repo to $INSTALL_DIR"
 rsync -a --delete --exclude='.venv' --exclude='.git' --exclude='__pycache__' \
-      "$REPO_ROOT/" "$INSTALL_DIR/"
+ "$REPO_ROOT/" "$INSTALL_DIR/"
 chown -R "$USER_NAME:$USER_NAME" "$INSTALL_DIR"
 
 # 3. Virtualenv + deps
 if [[ ! -d "$INSTALL_DIR/.venv" ]]; then
-  log "Creating virtualenv"
-  sudo -u "$USER_NAME" python3 -m venv "$INSTALL_DIR/.venv"
+ log "Creating virtualenv"
+ sudo -u "$USER_NAME" python3 -m venv "$INSTALL_DIR/.venv"
 fi
 log "Installing/upgrading package + deps"
 sudo -u "$USER_NAME" "$INSTALL_DIR/.venv/bin/pip" install --upgrade pip

@@ -1,6 +1,6 @@
 """Slack notifier — gửi qua incoming webhook URL.
 
-Webhook URL của KiotViet đã gắn channel `#data-alerts`. Không cần (và không thể)
+Webhook URL đã gắn channel `#data-alerts`. Không cần (và không thể)
 chỉ định channel khác từ payload.
 
 Lưu ý kỹ thuật:

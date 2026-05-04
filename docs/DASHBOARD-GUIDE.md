@@ -8,7 +8,7 @@
 ## 0. Cài đặt (1 lần)
 
 ```bash
-KIBANA_URL=https://kibana.kv-dwh-prod \
+KIBANA_URL=https://kibana.dwh-prod \
 KIBANA_USER=elastic \
 KIBANA_PASS=$KIBANA_ADMIN_PASS \
 ./kibana/import-saved-objects.sh
@@ -29,20 +29,20 @@ Cập nhật sau này (vd thêm panel): edit `kibana/dashboards/build.py` → ch
 
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
-│ Row 1 — KPI tiles (24h):  4 cards × 6 cols                         │
-│ [Task failures] [DAGs failed] [RCA reports] [Mean RCA latency]     │
+│ Row 1 — KPI tiles (24h): 4 cards × 6 cols │
+│ [Task failures] [DAGs failed] [RCA reports] [Mean RCA latency] │
 ├─────────────────────────────────────────────────────────────────────┤
-│ Row 2 — DAG status:                                                │
-│ [Top failing DAGs       ] [Errors per DAG over time              ] │
-│ (datatable, 8 cols)        (stacked bar, 16 cols)                  │
+│ Row 2 — DAG status: │
+│ [Top failing DAGs ] [Errors per DAG over time ] │
+│ (datatable, 8 cols) (stacked bar, 16 cols) │
 ├─────────────────────────────────────────────────────────────────────┤
-│ Row 3 — Recent task failures (saved search, full width 24 cols)    │
+│ Row 3 — Recent task failures (saved search, full width 24 cols) │
 ├─────────────────────────────────────────────────────────────────────┤
-│ Row 4 — Error rate trend per service:                              │
-│ [Airflow error rate] [Spark error rate] [HDFS error rate]          │
-│ (line chart, 8 cols each)                                          │
+│ Row 4 — Error rate trend per service: │
+│ [Airflow error rate] [Spark error rate] [HDFS error rate] │
+│ (line chart, 8 cols each) │
 ├─────────────────────────────────────────────────────────────────────┤
-│ Row 5 — Top error hosts (datatable, 12 cols)                       │
+│ Row 5 — Top error hosts (datatable, 12 cols) │
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -70,15 +70,15 @@ Cả 2 đều save trong dashboard — đổi local sẽ không persist trừ kh
 **Top failing DAGs (24h)** — Datatable.
 - Sorted desc theo count of ERROR.
 - Click 1 row → Kibana show "Filter on this value" → toàn dashboard auto filter theo DAG đó.
-  Xoá filter ở pin trên đầu khi xong.
+ Xoá filter ở pin trên đầu khi xong.
 
 **Errors per DAG over time** — Stacked bar chart.
 - X-axis: thời gian (auto interval).
 - Stack: top 10 DAG.
 - Pattern điển hình:
-  - **Cột đột ngột rất cao** = mass failure tại 1 thời điểm (upstream outage)
-  - **1 DAG "tô" liên tục** suốt 24h = DAG đó retry loop, đáng investigate
-  - **Cột ngắt quãng cùng giờ mỗi ngày** = scheduled job lặp pattern fail (data quality buổi đó)
+ - **Cột đột ngột rất cao** = mass failure tại 1 thời điểm (upstream outage)
+ - **1 DAG "tô" liên tục** suốt 24h = DAG đó retry loop, đáng investigate
+ - **Cột ngắt quãng cùng giờ mỗi ngày** = scheduled job lặp pattern fail (data quality buổi đó)
 
 **Recent task failures** — Saved search (Discover-style).
 - Cột mặc định: timestamp, dag_id, task_id, run_id, level, host, message
@@ -122,9 +122,9 @@ Dashboard này **không có** section RCA dành riêng (theo spec). Để xem RC
 
 1. Trong panel "Recent task failures", copy `airflow.dag_id` + `airflow.run_id`.
 2. **Discover → data view `rca-reports*`** → search KQL:
-   ```
-   dag_id : "<dag_id>" and run_id : "<run_id>"
-   ```
+ ```
+ dag_id : "<dag_id>" and run_id : "<run_id>"
+ ```
 3. Mở doc → xem full `summary`, `evidence[]`, `suggested_actions[]`, `root_cause_category`, `confidence`.
 
 > Tip: bookmark URL Discover với query template để jump nhanh.
@@ -146,10 +146,10 @@ Tạo file `kibana/dashboards/rca_insights.py` tương tự, đăng ký vào `bu
 Edit `build.py:build_dashboard()`:
 ```python
 return dashboard(
-    ...
-    time_from="now-7d",
-    time_to="now",
-    refresh_interval_ms=300_000,  # 5 phút
+ ...
+ time_from="now-7d",
+ time_to="now",
+ refresh_interval_ms=300_000, # 5 phút
 )
 ```
 

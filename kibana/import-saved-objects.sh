@@ -3,9 +3,9 @@
 # Idempotent: dùng `?overwrite=true` → re-import = update theo deterministic IDs.
 #
 # Usage:
-#   KIBANA_URL=https://kibana.kv-dwh-prod \
-#   KIBANA_USER=elastic KIBANA_PASS=xxx \
-#   ./kibana/import-saved-objects.sh
+# KIBANA_URL=https://kibana.dwh-prod \
+# KIBANA_USER=elastic KIBANA_PASS=xxx \
+# ./kibana/import-saved-objects.sh
 
 set -euo pipefail
 
@@ -29,16 +29,16 @@ log "Generated $nlines lines → $NDJSON"
 # 2. POST tới Kibana saved_objects/_import endpoint với overwrite
 log "Importing to ${KIBANA_URL}…"
 http_code=$(curl -sS -u "${KIBANA_USER}:${KIBANA_PASS}" \
-  -H "kbn-xsrf: true" \
-  -X POST "${KIBANA_URL}/api/saved_objects/_import?overwrite=true&createNewCopies=false" \
-  --form file=@"${NDJSON}" \
-  -o /tmp/kibana-import-result.json -w '%{http_code}')
+ -H "kbn-xsrf: true" \
+ -X POST "${KIBANA_URL}/api/saved_objects/_import?overwrite=true&createNewCopies=false" \
+ --form file=@"${NDJSON}" \
+ -o /tmp/kibana-import-result.json -w '%{http_code}')
 
 cat /tmp/kibana-import-result.json | python3 -m json.tool || true
 echo
 
 if [[ "$http_code" != "200" ]]; then
-  fail "Import failed (HTTP $http_code)"
+ fail "Import failed (HTTP $http_code)"
 fi
 
 # Parse summary
@@ -46,12 +46,12 @@ python3 -c "
 import json, sys
 data = json.load(open('/tmp/kibana-import-result.json'))
 if not data.get('success'):
-    print('❌ Some imports failed:')
-    for e in data.get('errors', []):
-        print(f'  - {e.get(\"type\")}/{e.get(\"id\")}: {e.get(\"error\", {}).get(\"type\", \"unknown\")}')
-    sys.exit(1)
+ print('❌ Some imports failed:')
+ for e in data.get('errors', []):
+ print(f' - {e.get(\"type\")}/{e.get(\"id\")}: {e.get(\"error\", {}).get(\"type\", \"unknown\")}')
+ sys.exit(1)
 print(f'✅ Imported {data.get(\"successCount\", 0)} saved objects')
 " || fail "Import had errors"
 
 log "Done. Open dashboard:"
-log "  ${KIBANA_URL}/app/dashboards#/list?s=Pipeline%20Health"
+log " ${KIBANA_URL}/app/dashboards#/list?s=Pipeline%20Health"

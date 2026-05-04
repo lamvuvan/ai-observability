@@ -1,6 +1,6 @@
 # Runbook — Cài đặt & cấu hình Filebeat thu thập log Airflow/Spark/HDFS
 
-**Đối tượng:** DevOps/Data Platform engineer chịu trách nhiệm triển khai log pipeline cho cluster `kv-dwh-prod`.
+**Đối tượng:** DevOps/Data Platform engineer chịu trách nhiệm triển khai log pipeline cho cluster `dwh-prod`.
 **Thời gian dự kiến:** 30–45 phút cho bootstrap + 5–10 phút/node.
 **Scope:** Airflow worker, Spark driver/executor host (YARN NodeManager), HDFS NameNode, HDFS DataNode. Mỗi node cài 1 Filebeat với input tương ứng role.
 
@@ -31,21 +31,21 @@ Trên bất kỳ node nào có thể gọi ES admin API:
 ```bash
 # Tạo role ghi vào data streams logs-* + đọc monitoring
 curl -u elastic:$ES_ADMIN_PASS -X POST "https://es-node-1:9200/_security/role/filebeat_writer" \
-  -H 'Content-Type: application/json' -d '{
-    "cluster": ["monitor", "read_ilm", "manage_index_templates", "manage_ingest_pipelines"],
-    "indices": [
-      { "names": ["logs-airflow-*", "logs-spark-*", "logs-hdfs-*", "logs-parse-failures"],
-        "privileges": ["create_doc", "create_index", "auto_configure", "view_index_metadata"] }
-    ]
-  }'
+ -H 'Content-Type: application/json' -d '{
+ "cluster": ["monitor", "read_ilm", "manage_index_templates", "manage_ingest_pipelines"],
+ "indices": [
+ { "names": ["logs-airflow-*", "logs-spark-*", "logs-hdfs-*", "logs-parse-failures"],
+ "privileges": ["create_doc", "create_index", "auto_configure", "view_index_metadata"] }
+ ]
+ }'
 
 # Tạo user
 curl -u elastic:$ES_ADMIN_PASS -X POST "https://es-node-1:9200/_security/user/filebeat_ingest" \
-  -H 'Content-Type: application/json' -d '{
-    "password": "<GENERATE_STRONG_PASSWORD>",
-    "roles": ["filebeat_writer", "monitoring_user"],
-    "full_name": "Filebeat ingest user (ai-observability)"
-  }'
+ -H 'Content-Type: application/json' -d '{
+ "password": "<GENERATE_STRONG_PASSWORD>",
+ "roles": ["filebeat_writer", "monitoring_user"],
+ "full_name": "Filebeat ingest user (ai-observability)"
+ }'
 ```
 
 Lưu password vào password manager (ví dụ Vault path `secret/ai-observability/filebeat_ingest`).
@@ -74,9 +74,9 @@ curl -sS -u $ES_USER:$ES_PASS $ES_URL/_index_template/logs-airflow | jq '.index_
 
 # Ingest pipeline simulate (sanity check grok)
 curl -sS -u $ES_USER:$ES_PASS -X POST $ES_URL/_ingest/pipeline/logs-airflow-parse/_simulate \
-  -H 'Content-Type: application/json' -d '{
-    "docs": [{ "_source": { "message": "[2026-04-21T03:15:07.123+0000] {taskinstance.py} ERROR - Task failed" } }]
-  }' | jq '.docs[0].doc._source | {"@timestamp", "log.level", "log.logger", message}'
+ -H 'Content-Type: application/json' -d '{
+ "docs": [{ "_source": { "message": "[2026-04-21T03:15:07.123+0000] {taskinstance.py} ERROR - Task failed" } }]
+ }' | jq '.docs[0].doc._source | {"@timestamp", "log.level", "log.logger", message}'
 ```
 
 Nếu `@timestamp` và `log.level=ERROR` xuất hiện → pipeline OK.
@@ -115,13 +115,13 @@ cd /tmp/ai-observability
 export ES_PASSWORD=$(vault kv get -field=password secret/ai-observability/filebeat_ingest)
 
 # Bắt buộc
-export NODE_ROLE=airflow                                    # hoặc spark / hdfs
+export NODE_ROLE=airflow # hoặc spark / hdfs
 export ES_HOSTS='["https://es-node-1:9200","https://es-node-2:9200","https://es-node-3:9200"]'
 export ES_USERNAME=filebeat_ingest
 
-# Optional labels (default prod + kv-dwh-prod)
+# Optional labels (default prod + dwh-prod)
 export LABELS_ENV=prod
-export LABELS_CLUSTER=kv-dwh-prod
+export LABELS_CLUSTER=dwh-prod
 
 sudo -E ./deploy/install-filebeat.sh
 ```
@@ -146,7 +146,7 @@ sudo journalctl -u filebeat -n 50 --no-pager | grep -E 'ERROR|WARN' || echo "No 
 
 # Filebeat thấy file nào (harvester)
 sudo filebeat -c /etc/filebeat/filebeat.yml inputs list 2>/dev/null \
-  || sudo grep -E 'Harvester started|input started' /var/log/filebeat/filebeat
+ || sudo grep -E 'Harvester started|input started' /var/log/filebeat/filebeat
 ```
 
 ### 2.5. Verify end-to-end trên ES
@@ -156,8 +156,8 @@ Trên máy admin, sau ~30 giây kể từ lúc Filebeat start:
 ```bash
 # Document mới nhất từ node vừa cài (thay <hostname>)
 curl -sS -u $ES_USER:$ES_PASS "$ES_URL/logs-airflow-worker/_search?size=1&pretty" -H 'Content-Type: application/json' -d '{
-  "query": { "term": { "host.name": "<hostname>" } },
-  "sort":  [ { "@timestamp": "desc" } ]
+ "query": { "term": { "host.name": "<hostname>" } },
+ "sort": [ { "@timestamp": "desc" } ]
 }' | jq '.hits.hits[0]._source | {"@timestamp", service, host: .host.name, "log.level", airflow, message}'
 ```
 
@@ -178,8 +178,8 @@ Dùng Ansible inventory hoặc `pssh -h hosts.txt`:
 ```bash
 # hosts-airflow.txt: danh sách hostname worker
 pssh -h hosts-airflow.txt -i -x "-o StrictHostKeyChecking=no" \
-  "cd /tmp/ai-observability && NODE_ROLE=airflow ES_HOSTS='[\"https://es-node-1:9200\"]' \
-   ES_PASSWORD='$ES_PASSWORD' sudo -E ./deploy/install-filebeat.sh"
+ "cd /tmp/ai-observability && NODE_ROLE=airflow ES_HOSTS='[\"https://es-node-1:9200\"]' \
+ ES_PASSWORD='$ES_PASSWORD' sudo -E ./deploy/install-filebeat.sh"
 ```
 
 ---
@@ -198,9 +198,9 @@ pssh -h hosts-airflow.txt -i -x "-o StrictHostKeyChecking=no" \
 ### 4.3. Parse failures cao (>1%)
 ```bash
 curl -sS -u $ES_USER:$ES_PASS "$ES_URL/logs-parse-failures/_search?size=5&pretty" \
-  -H 'Content-Type: application/json' -d '{
-    "sort":[{"@timestamp":"desc"}], "_source":["error.message","message","service.type"]
-  }'
+ -H 'Content-Type: application/json' -d '{
+ "sort":[{"@timestamp":"desc"}], "_source":["error.message","message","service.type"]
+ }'
 ```
 - Nhìn `error.message` + `message` để biết format log không khớp grok.
 - Sửa pattern trong `elasticsearch/ingest-pipelines/logs-<svc>-parse.json` → chạy lại `bootstrap-es.sh` (chỉ overwrite pipeline, không đụng data).
@@ -227,7 +227,7 @@ curl -sS -u $ES_USER:$ES_PASS "$ES_URL/logs-parse-failures/_search?size=5&pretty
 ```bash
 # Tạo password mới
 curl -u elastic:$ES_ADMIN_PASS -X POST "$ES_URL/_security/user/filebeat_ingest/_password" \
-  -H 'Content-Type: application/json' -d '{"password": "<NEW_PASS>"}'
+ -H 'Content-Type: application/json' -d '{"password": "<NEW_PASS>"}'
 
 # Trên mỗi node, update /etc/default/filebeat + restart
 sudo sed -i "s|^ES_PASSWORD=.*|ES_PASSWORD='<NEW_PASS>'|" /etc/default/filebeat
@@ -252,7 +252,7 @@ sudo systemctl restart filebeat
 # Trên máy admin
 cd /opt/ai-observability
 # Sửa file elasticsearch/ingest-pipelines/logs-<svc>-parse.json
-./deploy/bootstrap-es.sh   # idempotent, chỉ overwrite object đã sửa
+./deploy/bootstrap-es.sh # idempotent, chỉ overwrite object đã sửa
 ```
 
 Doc mới áp pipeline mới ngay. Doc cũ không reindex — nếu cần fix data cũ, dùng `_reindex` tay.
@@ -262,16 +262,16 @@ Doc mới áp pipeline mới ngay. Doc cũ không reindex — nếu cần fix da
 # Sửa filebeat/common.yml hoặc filebeat/inputs.d/<role>.yml
 # Rsync + restart qua pssh
 pssh -h hosts-airflow.txt -i "sudo rsync -az user@admin:/opt/ai-observability/filebeat/ /tmp/fb-new/ && \
-  sudo install -m 0640 /tmp/fb-new/common.yml /etc/filebeat/filebeat.yml && \
-  sudo install -m 0640 /tmp/fb-new/inputs.d/airflow.yml /etc/filebeat/inputs.d/airflow.yml && \
-  sudo systemctl restart filebeat"
+ sudo install -m 0640 /tmp/fb-new/common.yml /etc/filebeat/filebeat.yml && \
+ sudo install -m 0640 /tmp/fb-new/inputs.d/airflow.yml /etc/filebeat/inputs.d/airflow.yml && \
+ sudo systemctl restart filebeat"
 ```
 
 ### 5.6. Gỡ Filebeat khỏi 1 node (rollback)
 ```bash
 sudo systemctl stop filebeat
 sudo systemctl disable filebeat
-sudo apt-get remove filebeat   # hoặc yum remove filebeat
+sudo apt-get remove filebeat # hoặc yum remove filebeat
 sudo rm -rf /etc/filebeat /etc/default/filebeat /var/lib/filebeat /var/log/filebeat
 ```
 

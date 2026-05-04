@@ -1,6 +1,6 @@
 # ai-observability
 
-> AI-driven observability stack cho data warehouse pipeline KiotViet (Airflow + Spark + HDFS):
+> AI-driven observability stack cho data warehouse pipeline (Airflow + Spark + HDFS):
 > ingest log tập trung, LLM tự RCA khi task fail, alert qua Slack/Jira, dashboard Kibana.
 
 [![tests](https://img.shields.io/badge/tests-85%20passed-brightgreen)](#testing)
@@ -20,53 +20,53 @@
 ## Kiến trúc
 
 ```
-                       ┌─────────────────────────┐
-   Airflow workers ──┐ │                         │
-   Spark drivers/exec├─┤  Filebeat (per-node)    │
-   HDFS NameNode/DN ─┘ │  inputs.d/{role}.yml    │
-                       └────────────┬────────────┘
-                                    │ Story 1
-                                    ▼
-                       ┌─────────────────────────┐
-                       │  Elasticsearch          │
-                       │  data streams logs-*    │
-                       │  ILM 7d hot + 23d warm  │
-                       └────┬────────────────┬───┘
-                            │                │
-              query (read)  │                │ index (write)
-                            ▼                │
-                  ┌─────────────────┐        │
-                  │ Kibana          │        │
-                  │ Pipeline Health │        │ Story 4
-                  │ Overview dashboard       │
-                  │ refresh 30s, 24h │       │
-                  └─────────────────┘        │
-                                             │
-   Airflow on_failure_callback ──────────────┤
-        push RCATask ──┐                     │
-                       ▼                     │
-              Redis Stream `rca:tasks`       │
-                       │                     │
-                       ▼                     │
-            ┌──────────────────────┐         │
-            │ RCA Worker            │ Story 2 │
-            │ - GPT-4o tool-use     │────────►│  data stream
-            │ - max 5 turn          │         │  rca-reports
-            │ - structured output   │         │
-            └──────────┬────────────┘         │
-                       │                      │
-                       ▼                      │
-              Redis Stream `rca:results`      │
-                       │                      │
-                       ▼                      │
-            ┌──────────────────────┐          │
-            │ Alerter (Flask)      │ Story 3  │
-            │ - Slack #data-alerts │          │
-            │ - Jira HIGH/CRITICAL │──────────┤
-            │ - dedup 1h cooldown  │          │  data streams
-            └──────────────────────┘          │  alerts-events
-                                              │  alerts-state
-                                              ▼
+ ┌─────────────────────────┐
+ Airflow workers ──┐ │ │
+ Spark drivers/exec├─┤ Filebeat (per-node) │
+ HDFS NameNode/DN ─┘ │ inputs.d/{role}.yml │
+ └────────────┬────────────┘
+ │ Story 1
+ ▼
+ ┌─────────────────────────┐
+ │ Elasticsearch │
+ │ data streams logs-* │
+ │ ILM 7d hot + 23d warm │
+ └────┬────────────────┬───┘
+ │ │
+ query (read) │ │ index (write)
+ ▼ │
+ ┌─────────────────┐ │
+ │ Kibana │ │
+ │ Pipeline Health │ │ Story 4
+ │ Overview dashboard │
+ │ refresh 30s, 24h │ │
+ └─────────────────┘ │
+ │
+ Airflow on_failure_callback ──────────────┤
+ push RCATask ──┐ │
+ ▼ │
+ Redis Stream `rca:tasks` │
+ │ │
+ ▼ │
+ ┌──────────────────────┐ │
+ │ RCA Worker │ Story 2 │
+ │ - GPT-4o tool-use │────────►│ data stream
+ │ - max 5 turn │ │ rca-reports
+ │ - structured output │ │
+ └──────────┬────────────┘ │
+ │ │
+ ▼ │
+ Redis Stream `rca:results` │
+ │ │
+ ▼ │
+ ┌──────────────────────┐ │
+ │ Alerter (Flask) │ Story 3 │
+ │ - Slack #data-alerts │ │
+ │ - Jira HIGH/CRITICAL │──────────┤
+ │ - dedup 1h cooldown │ │ data streams
+ └──────────────────────┘ │ alerts-events
+ │ alerts-state
+ ▼
 ```
 
 ---
@@ -86,76 +86,76 @@
 
 ```
 .
-├── CLAUDE.md                 # 4 stories outline (input cho cả project)
+├── CLAUDE.md # 4 stories outline (input cho cả project)
 ├── README.md
-├── pyproject.toml            # ai-observability package (rca/ + alerter/)
+├── pyproject.toml # ai-observability package (rca/ + alerter/)
 │
-├── schema/log-schema.md      # ECS schema spec cho mọi log
+├── schema/log-schema.md # ECS schema spec cho mọi log
 │
-├── filebeat/                 # Story 1 — collector configs
-│   ├── common.yml
-│   └── inputs.d/{airflow,spark,hdfs}.yml
+├── filebeat/ # Story 1 — collector configs
+│ ├── common.yml
+│ └── inputs.d/{airflow,spark,hdfs}.yml
 │
-├── elasticsearch/            # Story 1 + 2 + 3 — ES setup
-│   ├── component-templates/  # logs-*-fields, rca-reports-fields, alerts-fields
-│   ├── index-templates/      # 1 per data stream
-│   ├── ingest-pipelines/     # logs-{airflow,spark,hdfs}-parse
-│   └── ilm-policies/logs-30d.json
+├── elasticsearch/ # Story 1 + 2 + 3 — ES setup
+│ ├── component-templates/ # logs-*-fields, rca-reports-fields, alerts-fields
+│ ├── index-templates/ # 1 per data stream
+│ ├── ingest-pipelines/ # logs-{airflow,spark,hdfs}-parse
+│ └── ilm-policies/logs-30d.json
 │
-├── rca/                      # Story 2 — RCA agent (Python package)
-│   ├── callbacks.py          # Airflow on_failure_callback (lightweight)
-│   ├── queue.py              # Redis Streams wrapper
-│   ├── tools.py              # 4 tools cho LLM (search_logs, ...)
-│   ├── llm_client.py         # OpenAI tool-use loop
-│   ├── prompts/system.md     # RCA methodology prompt
-│   ├── agent.py              # Orchestrator
-│   ├── storage.py            # Write rca-reports + emit results stream
-│   ├── worker.py             # Long-running consumer (systemd entry)
-│   └── validation.py         # Replay accuracy harness + human label loop
+├── rca/ # Story 2 — RCA agent (Python package)
+│ ├── callbacks.py # Airflow on_failure_callback (lightweight)
+│ ├── queue.py # Redis Streams wrapper
+│ ├── tools.py # 4 tools cho LLM (search_logs, ...)
+│ ├── llm_client.py # OpenAI tool-use loop
+│ ├── prompts/system.md # RCA methodology prompt
+│ ├── agent.py # Orchestrator
+│ ├── storage.py # Write rca-reports + emit results stream
+│ ├── worker.py # Long-running consumer (systemd entry)
+│ └── validation.py # Replay accuracy harness + human label loop
 │
-├── airflow_plugin/           # Story 2 — drop-in airflow_local_settings.py
+├── airflow_plugin/ # Story 2 — drop-in airflow_local_settings.py
 │
-├── alerter/                  # Story 3 — Flask service
-│   ├── webhook.py            # /alerts/kibana endpoint (HMAC)
-│   ├── consumer.py           # Redis Streams consumer (RCA → alerts)
-│   ├── router.py             # severity → Slack | Jira logic
-│   ├── dedup.py              # 1h cooldown via Redis SETNX + ES state
-│   ├── notifiers/{slack,jira}.py
-│   └── worker.py
+├── alerter/ # Story 3 — Flask service
+│ ├── webhook.py # /alerts/kibana endpoint (HMAC)
+│ ├── consumer.py # Redis Streams consumer (RCA → alerts)
+│ ├── router.py # severity → Slack | Jira logic
+│ ├── dedup.py # 1h cooldown via Redis SETNX + ES state
+│ ├── notifiers/{slack,jira}.py
+│ └── worker.py
 │
-├── kibana/                   # Story 3 + 4 — Kibana saved objects
-│   ├── connectors/alerter-webhook.json  # Connector config
-│   ├── rules/                # 3 proactive rules (DAG fail spike, Spark OOM, HDFS critical)
-│   ├── dashboards/           # Story 4 — Python builder
-│   │   ├── lens_helpers.py
-│   │   ├── dashboard_helper.py
-│   │   └── build.py
-│   ├── saved-objects/pipeline-health.ndjson  # Generated, committed for diff
-│   ├── import-rules.sh
-│   └── import-saved-objects.sh
+├── kibana/ # Story 3 + 4 — Kibana saved objects
+│ ├── connectors/alerter-webhook.json # Connector config
+│ ├── rules/ # 3 proactive rules (DAG fail spike, Spark OOM, HDFS critical)
+│ ├── dashboards/ # Story 4 — Python builder
+│ │ ├── lens_helpers.py
+│ │ ├── dashboard_helper.py
+│ │ └── build.py
+│ ├── saved-objects/pipeline-health.ndjson # Generated, committed for diff
+│ ├── import-rules.sh
+│ └── import-saved-objects.sh
 │
-├── deploy/                   # Idempotent install scripts + systemd units
-│   ├── bootstrap-es.sh       # 1-shot: PUT all ES templates/policies
-│   ├── install-filebeat.sh
-│   ├── install-rca-worker.sh + rca-worker.service
-│   ├── install-alerter.sh    + alerter.service
-│   └── RUNBOOK.md            # Filebeat install runbook (Story 1)
+├── deploy/ # Idempotent install scripts + systemd units
+│ ├── bootstrap-es.sh # 1-shot: PUT all ES templates/policies
+│ ├── install-filebeat.sh
+│ ├── install-rca-worker.sh + rca-worker.service
+│ ├── install-alerter.sh + alerter.service
+│ └── RUNBOOK.md # Filebeat install runbook (Story 1)
 │
-├── benchmark/                # Story 1 — pilot benchmark
-│   ├── run-pilot.sh          # 48h pilot orchestrator
-│   └── measure-latency.py    # E2E latency probe
+├── benchmark/ # Story 1 — pilot benchmark
+│ ├── run-pilot.sh # 48h pilot orchestrator
+│ └── measure-latency.py # E2E latency probe
 │
 ├── docs/
-│   ├── RCA-RUNBOOK.md        # Story 2 runbook
-│   ├── ALERTER-RUNBOOK.md    # Story 3 runbook
-│   └── DASHBOARD-GUIDE.md    # Story 4 user guide
+│ ├── RCA-RUNBOOK.md # Story 2 runbook
+│ ├── ALERTER-RUNBOOK.md # Story 3 runbook
+│ └── DASHBOARD-GUIDE.md # Story 4 user guide
 │
 ├── scripts/
-│   └── export_session.py     # Dump Claude Code session JSONL → Markdown
+│ └── export_session.py # Dump Claude Code session JSONL → Markdown
 │
-└── tests/                    # 85 tests (pytest)
-    ├── fixtures/rca_eval_dataset.jsonl
-    └── test_*.py
+└── tests/ # 85 tests (pytest)
+ ├── fixtures/rca_eval_dataset.jsonl
+ └── test_*.py
 ```
 
 ---
@@ -172,13 +172,13 @@
 ### 1. Bootstrap Elasticsearch (1 lần)
 ```bash
 ES_URL=https://es-node-1:9200 ES_USER=elastic ES_PASS=$ES_ADMIN_PASS \
-  ./deploy/bootstrap-es.sh
+ ./deploy/bootstrap-es.sh
 ```
 PUT 1 ILM policy + 6 component templates + 6 index templates + 3 ingest pipelines.
 
 ### 2. Story 1 — Filebeat trên từng node
 ```bash
-NODE_ROLE=airflow                              # hoặc spark / hdfs
+NODE_ROLE=airflow # hoặc spark / hdfs
 ES_HOSTS='["https://es-node-1:9200"]'
 ES_PASSWORD=$(vault kv get -field=password secret/ai-observability/filebeat_ingest)
 sudo -E ./deploy/install-filebeat.sh
@@ -194,7 +194,7 @@ sudo -E ./deploy/install-rca-worker.sh
 
 # Trên mỗi Airflow worker/scheduler node:
 sudo install -m 0644 airflow_plugin/airflow_local_settings.py \
-  $AIRFLOW_HOME/config/airflow_local_settings.py
+ $AIRFLOW_HOME/config/airflow_local_settings.py
 sudo systemctl restart airflow-scheduler airflow-worker
 ```
 → Xem [`docs/RCA-RUNBOOK.md`](docs/RCA-RUNBOOK.md).
@@ -202,7 +202,7 @@ sudo systemctl restart airflow-scheduler airflow-worker
 ### 4. Story 3 — Alerter
 ```bash
 ALERTER_SLACK_WEBHOOK_URL=https://hooks.slack.com/... \
-ALERTER_JIRA_BASE_URL=https://kiotviet.atlassian.net \
+ALERTER_JIRA_BASE_URL=https://example.atlassian.net \
 ALERTER_JIRA_API_TOKEN=$JIRA_TOKEN \
 ALERTER_WEBHOOK_TOKEN=$KIBANA_HMAC_TOKEN \
 sudo -E ./deploy/install-alerter.sh
@@ -215,7 +215,7 @@ KIBANA_URL=https://kibana KIBANA_USER=elastic KIBANA_PASS=xxx ./kibana/import-ru
 ### 5. Story 4 — Dashboard
 ```bash
 KIBANA_URL=https://kibana KIBANA_USER=elastic KIBANA_PASS=xxx \
-  ./kibana/import-saved-objects.sh
+ ./kibana/import-saved-objects.sh
 # → Kibana → Dashboards → "Pipeline Health Overview"
 ```
 → Xem [`docs/DASHBOARD-GUIDE.md`](docs/DASHBOARD-GUIDE.md).
@@ -226,8 +226,8 @@ KIBANA_URL=https://kibana KIBANA_USER=elastic KIBANA_PASS=xxx \
 
 ```bash
 pip install -e ".[dev]"
-pytest                                    # 85 test, ~1s
-pytest tests/test_alerter_dedup.py -v     # focus 1 module
+pytest # 85 test, ~1s
+pytest tests/test_alerter_dedup.py -v # focus 1 module
 ```
 
 | Test file | Focus | # |
@@ -243,7 +243,7 @@ pytest tests/test_alerter_dedup.py -v     # focus 1 module
 Validation accuracy cho RCA agent:
 ```bash
 rca-validate replay --dataset tests/fixtures/rca_eval_dataset.jsonl --min-accuracy 0.7
-rca-validate label --since 7d --limit 20    # human-in-the-loop labeling
+rca-validate label --since 7d --limit 20 # human-in-the-loop labeling
 ```
 
 ---
@@ -270,7 +270,7 @@ Mọi service đọc env vars qua `pydantic-settings` (xem `rca/config.py`, `ale
 - `ALERTER_SLACK_WEBHOOK_URL`, `ALERTER_JIRA_API_TOKEN`, `ALERTER_WEBHOOK_TOKEN`
 
 **Cluster labels**:
-- `RCA_CLUSTER_LABEL=kv-dwh-prod` (mặc định) — đính vào mọi log/RCA report/alert event để filter dashboard.
+- `RCA_CLUSTER_LABEL=dwh-prod` (mặc định) — đính vào mọi log/RCA report/alert event để filter dashboard.
 
 ---
 
@@ -299,4 +299,4 @@ Mọi service đọc env vars qua `pydantic-settings` (xem `rca/config.py`, `ale
 
 ## License
 
-Internal — KiotViet Data Platform.
+Internal — Data Platform.

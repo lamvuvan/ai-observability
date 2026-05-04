@@ -1,38 +1,38 @@
 [project]
 name = "ai-observability"
 version = "0.2.0"
-description = "AI Observability stack for KiotViet — log ingestion, RCA agent, alerting, dashboard"
+description = "AI Observability stack — log ingestion, RCA agent, alerting, dashboard"
 readme = "CLAUDE.md"
 requires-python = ">=3.10"
-authors = [{ name = "KiotViet Data Platform" }]
+authors = [{ name = "Data Platform" }]
 
 dependencies = [
-  "openai>=1.40.0",          # GPT-4o + structured outputs + function calling
-  "redis>=5.0.0",            # Redis Streams client
-  "elasticsearch>=8.13.0",   # ES query + write
-  "pydantic>=2.7.0",         # Schemas / settings
-  "pydantic-settings>=2.3.0",
-  "tenacity>=8.2.3",         # Retry LLM/ES calls
-  "structlog>=24.1.0",       # Structured logging
-  "python-json-logger>=2.0.7",
-  "requests>=2.31.0",        # Slack + Jira HTTP client
-  "flask>=3.0.0",             # alerter webhook server
+ "openai>=1.40.0", # GPT-4o + structured outputs + function calling
+ "redis>=5.0.0", # Redis Streams client
+ "elasticsearch>=8.13.0", # ES query + write
+ "pydantic>=2.7.0", # Schemas / settings
+ "pydantic-settings>=2.3.0",
+ "tenacity>=8.2.3", # Retry LLM/ES calls
+ "structlog>=24.1.0", # Structured logging
+ "python-json-logger>=2.0.7",
+ "requests>=2.31.0", # Slack + Jira HTTP client
+ "flask>=3.0.0", # alerter webhook server
 ]
 
 [project.optional-dependencies]
 airflow = [
-  # On Airflow nodes: install only what callback needs (lightweight, no openai).
-  "redis>=5.0.0",
-  "structlog>=24.1.0",
+ # On Airflow nodes: install only what callback needs (lightweight, no openai).
+ "redis>=5.0.0",
+ "structlog>=24.1.0",
 ]
 dev = [
-  "pytest>=8.2.0",
-  "pytest-asyncio>=0.23.0",
-  "pytest-mock>=3.14.0",
-  "ruff>=0.5.0",
-  "mypy>=1.10.0",
-  "responses>=0.25.0",
-  "fakeredis>=2.23.0",        # for queue + dedup tests
+ "pytest>=8.2.0",
+ "pytest-asyncio>=0.23.0",
+ "pytest-mock>=3.14.0",
+ "ruff>=0.5.0",
+ "mypy>=1.10.0",
+ "responses>=0.25.0",
+ "fakeredis>=2.23.0", # for queue + dedup tests
 ]
 
 [project.scripts]

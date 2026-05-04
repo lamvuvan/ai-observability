@@ -67,7 +67,7 @@ def _resolve_redis_config() -> tuple[str, str]:
     Tránh import `rca.config` ở đây — `rca.config` yêu cầu OPENAI_API_KEY / ES_PASSWORD
     không cần thiết trên Airflow node.
     """
-    url = os.environ.get("RCA_REDIS_URL", "redis://redis-1.kv-dwh-prod:6379/0")
+    url = os.environ.get("RCA_REDIS_URL", "redis://redis-1.dwh-prod:6379/0")
     stream = os.environ.get("RCA_REDIS_STREAM_TASKS", "rca:tasks")
     return url, stream
 
@@ -119,7 +119,7 @@ def airflow_on_failure_callback(context: dict[str, Any]) -> None:
             exception_traceback=_capture_traceback(exc) if isinstance(exc, BaseException) else None,
             hostname=socket.gethostname(),
             log_url=getattr(ti, "log_url", None),
-            cluster=os.environ.get("RCA_CLUSTER_LABEL", "kv-dwh-prod"),
+            cluster=os.environ.get("RCA_CLUSTER_LABEL", "dwh-prod"),
             env=os.environ.get("RCA_ENV_LABEL", "prod"),
         )
 

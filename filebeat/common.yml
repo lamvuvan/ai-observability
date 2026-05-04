@@ -2,99 +2,99 @@
 # Inputs nạp từ inputs.d/ theo vai trò node (chỉ copy file phù hợp vào /etc/filebeat/inputs.d/).
 #
 # Ghi đè qua env var khi chạy:
-#   ES_HOSTS, ES_USERNAME, ES_PASSWORD, LABELS_ENV, LABELS_CLUSTER
+# ES_HOSTS, ES_USERNAME, ES_PASSWORD, LABELS_ENV, LABELS_CLUSTER
 
 filebeat.config.inputs:
-  enabled: true
-  path: /etc/filebeat/inputs.d/*.yml
-  reload.enabled: true
-  reload.period: 30s
+ enabled: true
+ path: /etc/filebeat/inputs.d/*.yml
+ reload.enabled: true
+ reload.period: 30s
 
 # =========================
 # Processors (áp cho mọi event trước khi ship)
 # =========================
 processors:
-  - add_host_metadata:
-      netinfo.enabled: true
-  - add_fields:
-      target: labels
-      fields:
-        env: ${LABELS_ENV:prod}
-        cluster: ${LABELS_CLUSTER:kv-dwh-prod}
-  # Dựng event.dataset từ service.type + service.node do input set
-  - script:
-      lang: javascript
-      id: build_event_dataset
-      source: >
-        function process(event) {
-          var t = event.Get("fields.service.type");
-          var n = event.Get("fields.service.node");
-          if (t && n) {
-            event.Put("event.dataset", t + "." + n);
-          }
-        }
-  # Promote fields.* → top-level ECS vị trí chuẩn
-  - rename:
-      fields:
-        - { from: "fields.service.type", to: "service.type" }
-        - { from: "fields.service.node", to: "service.node" }
-      ignore_missing: true
-      fail_on_error: false
+ - add_host_metadata:
+ netinfo.enabled: true
+ - add_fields:
+ target: labels
+ fields:
+ env: ${LABELS_ENV:prod}
+ cluster: ${LABELS_CLUSTER:dwh-prod}
+ # Dựng event.dataset từ service.type + service.node do input set
+ - script:
+ lang: javascript
+ id: build_event_dataset
+ source: >
+ function process(event) {
+ var t = event.Get("fields.service.type");
+ var n = event.Get("fields.service.node");
+ if (t && n) {
+ event.Put("event.dataset", t + "." + n);
+ }
+ }
+ # Promote fields.* → top-level ECS vị trí chuẩn
+ - rename:
+ fields:
+ - { from: "fields.service.type", to: "service.type" }
+ - { from: "fields.service.node", to: "service.node" }
+ ignore_missing: true
+ fail_on_error: false
 
 # =========================
 # Queue — disk-backed để chịu ES downtime ngắn
 # =========================
 queue.disk:
-  max_size: 1GB
-  segment_size: 100MB
+ max_size: 1GB
+ segment_size: 100MB
 
 # =========================
 # Output → Elasticsearch trực tiếp (không Logstash/Kafka)
 # =========================
 output.elasticsearch:
-  hosts: ${ES_HOSTS:["https://es-node-1:9200","https://es-node-2:9200","https://es-node-3:9200"]}
-  username: ${ES_USERNAME:filebeat_ingest}
-  password: ${ES_PASSWORD}
-  protocol: https
-  ssl.verification_mode: full
-  # Chọn ingest pipeline theo service.type (đã PUT bằng bootstrap-es.sh)
-  pipelines:
-    - pipeline: "logs-airflow-parse"
-      when.equals:
-        service.type: "airflow"
-    - pipeline: "logs-spark-parse"
-      when.equals:
-        service.type: "spark"
-    - pipeline: "logs-hdfs-parse"
-      when.equals:
-        service.type: "hdfs"
-  # Ghi vào data stream tương ứng (index templates đã map sẵn)
-  indices:
-    - index: "logs-airflow-%{[service.node]}"
-      when.equals:
-        service.type: "airflow"
-    - index: "logs-spark-%{[service.node]}"
-      when.equals:
-        service.type: "spark"
-    - index: "logs-hdfs-%{[service.node]}"
-      when.equals:
-        service.type: "hdfs"
-  compression_level: 3
-  bulk_max_size: 1600
+ hosts: ${ES_HOSTS:["https://es-node-1:9200","https://es-node-2:9200","https://es-node-3:9200"]}
+ username: ${ES_USERNAME:filebeat_ingest}
+ password: ${ES_PASSWORD}
+ protocol: https
+ ssl.verification_mode: full
+ # Chọn ingest pipeline theo service.type (đã PUT bằng bootstrap-es.sh)
+ pipelines:
+ - pipeline: "logs-airflow-parse"
+ when.equals:
+ service.type: "airflow"
+ - pipeline: "logs-spark-parse"
+ when.equals:
+ service.type: "spark"
+ - pipeline: "logs-hdfs-parse"
+ when.equals:
+ service.type: "hdfs"
+ # Ghi vào data stream tương ứng (index templates đã map sẵn)
+ indices:
+ - index: "logs-airflow-%{[service.node]}"
+ when.equals:
+ service.type: "airflow"
+ - index: "logs-spark-%{[service.node]}"
+ when.equals:
+ service.type: "spark"
+ - index: "logs-hdfs-%{[service.node]}"
+ when.equals:
+ service.type: "hdfs"
+ compression_level: 3
+ bulk_max_size: 1600
 
 # =========================
 # Monitoring — Filebeat tự báo metrics về ES để tính ingest rate trong benchmark
 # =========================
 monitoring.enabled: true
 monitoring.elasticsearch:
-  hosts: ${ES_HOSTS:["https://es-node-1:9200","https://es-node-2:9200","https://es-node-3:9200"]}
-  username: ${ES_USERNAME:filebeat_ingest}
-  password: ${ES_PASSWORD}
+ hosts: ${ES_HOSTS:["https://es-node-1:9200","https://es-node-2:9200","https://es-node-3:9200"]}
+ username: ${ES_USERNAME:filebeat_ingest}
+ password: ${ES_PASSWORD}
 
 logging.level: info
 logging.to_files: true
 logging.files:
-  path: /var/log/filebeat
-  name: filebeat
-  keepfiles: 7
-  permissions: 0640
+ path: /var/log/filebeat
+ name: filebeat
+ keepfiles: 7
+ permissions: 0640

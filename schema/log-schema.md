@@ -16,7 +16,7 @@ Base: **Elastic Common Schema (ECS) v8.x**. Mọi document ingest về data stre
 | `log.logger` | keyword | no | Tên logger Java/Python | `org.apache.spark.SparkContext` |
 | `message` | text + `.keyword` | yes | Message đã trim, multiline gom 1 doc | `Task failed: ...` |
 | `labels.env` | keyword | yes | Môi trường | `prod` / `staging` |
-| `labels.cluster` | keyword | yes | Tên cluster logic | `kv-dwh-prod` |
+| `labels.cluster` | keyword | yes | Tên cluster logic | `dwh-prod` |
 | `trace.id` | keyword | no | Correlation ID cross-service (reserved cho Story 2) | `dag:etl_sales#run:2026-04-21T00` |
 
 ## Namespace `airflow.*`
@@ -55,66 +55,66 @@ Base: **Elastic Common Schema (ECS) v8.x**. Mọi document ingest về data stre
 ### Airflow task log
 ```json
 {
-  "@timestamp": "2026-04-21T03:15:07.123Z",
-  "service": { "type": "airflow", "node": "worker" },
-  "event": { "dataset": "airflow.task" },
-  "host": { "name": "dwh-airflow-worker-03", "ip": "10.20.30.41" },
-  "log": { "level": "ERROR", "logger": "airflow.task" },
-  "message": "Task failed with exception\nTraceback (most recent call last):\n  ...",
-  "labels": { "env": "prod", "cluster": "kv-dwh-prod" },
-  "airflow": {
-    "dag_id": "etl_sales_daily",
-    "task_id": "load_fact_orders",
-    "run_id": "scheduled__2026-04-21T00:00:00+00:00",
-    "try_number": 2,
-    "map_index": -1
-  }
+ "@timestamp": "2026-04-21T03:15:07.123Z",
+ "service": { "type": "airflow", "node": "worker" },
+ "event": { "dataset": "airflow.task" },
+ "host": { "name": "dwh-airflow-worker-03", "ip": "10.20.30.41" },
+ "log": { "level": "ERROR", "logger": "airflow.task" },
+ "message": "Task failed with exception\nTraceback (most recent call last):\n ...",
+ "labels": { "env": "prod", "cluster": "dwh-prod" },
+ "airflow": {
+ "dag_id": "etl_sales_daily",
+ "task_id": "load_fact_orders",
+ "run_id": "scheduled__2026-04-21T00:00:00+00:00",
+ "try_number": 2,
+ "map_index": -1
+ }
 }
 ```
 
 ### Spark executor log
 ```json
 {
-  "@timestamp": "2026-04-21T03:14:58.005Z",
-  "service": { "type": "spark", "node": "executor" },
-  "event": { "dataset": "spark.executor" },
-  "host": { "name": "dwh-spark-worker-07", "ip": "10.20.30.57" },
-  "log": { "level": "WARN", "logger": "org.apache.spark.scheduler.TaskSetManager" },
-  "message": "Lost task 12.0 in stage 5.0 (TID 1247): ExecutorLostFailure",
-  "labels": { "env": "prod", "cluster": "kv-dwh-prod" },
-  "spark": {
-    "app_id": "application_1713600000000_0042",
-    "container_id": "container_1713600000000_0042_01_000007",
-    "executor_id": "5",
-    "stage_id": 5,
-    "task_id": 1247
-  }
+ "@timestamp": "2026-04-21T03:14:58.005Z",
+ "service": { "type": "spark", "node": "executor" },
+ "event": { "dataset": "spark.executor" },
+ "host": { "name": "dwh-spark-worker-07", "ip": "10.20.30.57" },
+ "log": { "level": "WARN", "logger": "org.apache.spark.scheduler.TaskSetManager" },
+ "message": "Lost task 12.0 in stage 5.0 (TID 1247): ExecutorLostFailure",
+ "labels": { "env": "prod", "cluster": "dwh-prod" },
+ "spark": {
+ "app_id": "application_1713600000000_0042",
+ "container_id": "container_1713600000000_0042_01_000007",
+ "executor_id": "5",
+ "stage_id": 5,
+ "task_id": 1247
+ }
 }
 ```
 
 ### HDFS DataNode log
 ```json
 {
-  "@timestamp": "2026-04-21T03:14:30.900Z",
-  "service": { "type": "hdfs", "node": "datanode" },
-  "event": { "dataset": "hdfs.datanode" },
-  "host": { "name": "dwh-hdfs-dn-02", "ip": "10.20.30.12" },
-  "log": { "level": "INFO", "logger": "org.apache.hadoop.hdfs.server.datanode.DataNode" },
-  "message": "Received BP-123-10.20.30.10-1700000000000:blk_1073741850_1026 size 134217728 from /10.20.30.11",
-  "labels": { "env": "prod", "cluster": "kv-dwh-prod" },
-  "hdfs": {
-    "component": "datanode",
-    "block_id": "blk_1073741850_1026",
-    "operation": "BLOCK_RECEIVED"
-  }
+ "@timestamp": "2026-04-21T03:14:30.900Z",
+ "service": { "type": "hdfs", "node": "datanode" },
+ "event": { "dataset": "hdfs.datanode" },
+ "host": { "name": "dwh-hdfs-dn-02", "ip": "10.20.30.12" },
+ "log": { "level": "INFO", "logger": "org.apache.hadoop.hdfs.server.datanode.DataNode" },
+ "message": "Received BP-123-10.20.30.10-1700000000000:blk_1073741850_1026 size 134217728 from /10.20.30.11",
+ "labels": { "env": "prod", "cluster": "dwh-prod" },
+ "hdfs": {
+ "component": "datanode",
+ "block_id": "blk_1073741850_1026",
+ "operation": "BLOCK_RECEIVED"
+ }
 }
 ```
 
 ## Index strategy
 
 - Data streams per (service, node):
-  - `logs-airflow-worker`, `logs-airflow-scheduler` (tương lai)
-  - `logs-spark-driver`, `logs-spark-executor`
-  - `logs-hdfs-namenode`, `logs-hdfs-datanode`
+ - `logs-airflow-worker`, `logs-airflow-scheduler` (tương lai)
+ - `logs-spark-driver`, `logs-spark-executor`
+ - `logs-hdfs-namenode`, `logs-hdfs-datanode`
 - Tất cả dùng chung ILM policy `logs-30d`: 7d hot → 23d warm → delete.
 - Parse failure landing vào index riêng `logs-parse-failures` để debug grok.
