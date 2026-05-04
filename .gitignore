@@ -1,0 +1,102 @@
+# =============================================================================
+# Python artefacts
+# =============================================================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg
+*.egg-info/
+build/
+dist/
+.eggs/
+pip-log.txt
+pip-delete-this-directory.txt
+
+# =============================================================================
+# Virtualenvs
+# =============================================================================
+.venv/
+venv/
+env/
+ENV/
+.python-version
+
+# =============================================================================
+# Test / lint cache
+# =============================================================================
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.nox/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+*.cover
+.hypothesis/
+
+# =============================================================================
+# IDE / editor
+# =============================================================================
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# =============================================================================
+# Secrets — KHÔNG commit dù chỉ là sample
+# =============================================================================
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+secrets/
+credentials.json
+
+# =============================================================================
+# Claude Code local state
+# =============================================================================
+# settings.json (project-level perms) có thể commit nếu team thống nhất;
+# settings.local.json là cá nhân, không commit
+.claude/settings.local.json
+.claude/agents/local-*
+
+# =============================================================================
+# Benchmark / pilot output (Story 1)
+# =============================================================================
+# Mỗi lần chạy `benchmark/run-pilot.sh` sinh thư mục results-<timestamp>/
+benchmark/results-*/
+benchmark/*.csv
+benchmark/*.log
+
+# =============================================================================
+# Generated artefacts
+# =============================================================================
+# Session transcript export (chạy `scripts/export_session.py`) — file lớn,
+# có dữ liệu nhạy cảm về quy trình internal. Bỏ qua mặc định, ai cần thì
+# tự generate lại.
+docs/session-export.md
+
+# Kibana saved-objects NDJSON — keep committed để diff dashboard,
+# không gitignore (xem `kibana/saved-objects/pipeline-health.ndjson`).
+
+# =============================================================================
+# Logs & runtime data
+# =============================================================================
+*.log
+logs/
+*.pid
+*.sock
+
+# =============================================================================
+# OS / temp
+# =============================================================================
+*.tmp
+.~lock.*
