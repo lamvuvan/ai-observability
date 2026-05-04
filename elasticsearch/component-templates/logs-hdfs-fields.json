@@ -1,0 +1,19 @@
+{
+  "template": {
+    "mappings": {
+      "properties": {
+        "hdfs": {
+          "properties": {
+            "component": { "type": "keyword" },
+            "block_id":  { "type": "keyword" },
+            "operation": { "type": "keyword" }
+          }
+        }
+      }
+    }
+  },
+  "_meta": {
+    "description": "HDFS-specific fields",
+    "managed_by": "ai-observability Story 1"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "template": {
+    "mappings": {
+      "properties": {
+        "spark": {
+          "properties": {
+            "app_id":       { "type": "keyword" },
+            "app_name":     { "type": "keyword" },
+            "container_id": { "type": "keyword" },
+            "executor_id":  { "type": "keyword" },
+            "job_id":       { "type": "integer" },
+            "stage_id":     { "type": "integer" },
+            "task_id":      { "type": "long" }
+          }
+        }
+      }
+    }
+  },
+  "_meta": {
+    "description": "Spark-specific fields",
+    "managed_by": "ai-observability Story 1"
+  }
+}

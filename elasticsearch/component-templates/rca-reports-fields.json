@@ -1,0 +1,80 @@
+{
+  "template": {
+    "settings": {
+      "index": {
+        "number_of_shards": 1,
+        "number_of_replicas": 1,
+        "codec": "best_compression",
+        "refresh_interval": "1s",
+        "lifecycle": {
+          "name": "logs-30d"
+        }
+      }
+    },
+    "mappings": {
+      "dynamic": "strict",
+      "_source": { "enabled": true },
+      "properties": {
+        "@timestamp":   { "type": "date" },
+        "schema_version": { "type": "integer" },
+
+        "rca_id":       { "type": "keyword" },
+        "dag_id":       { "type": "keyword" },
+        "task_id":      { "type": "keyword" },
+        "run_id":       { "type": "keyword" },
+        "try_number":   { "type": "integer" },
+        "occurred_at":  { "type": "date" },
+
+        "summary":      { "type": "text", "fields": { "keyword": { "type": "keyword", "ignore_above": 600 } } },
+        "root_cause_category": { "type": "keyword" },
+        "severity":     { "type": "keyword" },
+        "confidence":   { "type": "float" },
+        "is_transient": { "type": "boolean" },
+
+        "evidence": {
+          "type": "nested",
+          "properties": {
+            "source":       { "type": "keyword" },
+            "timestamp":    { "type": "date" },
+            "excerpt":      { "type": "text" },
+            "why_relevant": { "type": "text" }
+          }
+        },
+        "suggested_actions": {
+          "type": "nested",
+          "properties": {
+            "title":      { "type": "text", "fields": { "keyword": { "type": "keyword", "ignore_above": 200 } } },
+            "detail":     { "type": "text" },
+            "owner_hint": { "type": "keyword" }
+          }
+        },
+        "related_spark_app_ids":  { "type": "keyword" },
+        "related_hdfs_block_ids": { "type": "keyword" },
+
+        "generated_at":     { "type": "date" },
+        "model":            { "type": "keyword" },
+        "tool_call_count":  { "type": "integer" },
+        "prompt_tokens":    { "type": "integer" },
+        "completion_tokens":{ "type": "integer" },
+        "latency_ms":       { "type": "integer" },
+
+        "cluster":          { "type": "keyword" },
+        "env":              { "type": "keyword" },
+
+        "validation": {
+          "properties": {
+            "human_label":     { "type": "keyword" },
+            "human_correct":   { "type": "boolean" },
+            "human_notes":     { "type": "text" },
+            "labeled_at":      { "type": "date" },
+            "labeled_by":      { "type": "keyword" }
+          }
+        }
+      }
+    }
+  },
+  "_meta": {
+    "description": "Fields for RCA agent output reports",
+    "managed_by": "ai-observability Story 2"
+  }
+}

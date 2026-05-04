@@ -1,0 +1,39 @@
+[Unit]
+Description=AI Observability — alerter (Story 3, RCA + proactive → Slack + Jira)
+Documentation=file:///opt/ai-observability/docs/ALERTER-RUNBOOK.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=alerter
+Group=alerter
+WorkingDirectory=/opt/ai-observability
+EnvironmentFile=/etc/default/alerter
+# Gunicorn 2 workers: mỗi worker tự start 1 thread Redis consumer.
+# Redis consumer group sẽ tự load-balance giữa các worker process.
+ExecStart=/opt/ai-observability/.venv/bin/gunicorn \
+  --workers 2 \
+  --bind 0.0.0.0:8088 \
+  --timeout 30 \
+  --graceful-timeout 30 \
+  --access-logfile - \
+  --error-logfile - \
+  'alerter.worker:build_wsgi_app()'
+Restart=always
+RestartSec=5
+MemoryMax=512M
+TimeoutStopSec=60
+KillSignal=SIGTERM
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=alerter
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

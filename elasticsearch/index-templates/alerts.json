@@ -1,0 +1,12 @@
+{
+  "index_patterns": ["alerts-events*"],
+  "data_stream": {},
+  "priority": 200,
+  "composed_of": [
+    "alerts-fields"
+  ],
+  "_meta": {
+    "description": "Data stream template cho alerts-events (audit log mọi alert event). Pattern tách khỏi `alerts-state` (regular index, _id = dedup_key) để không conflict.",
+    "managed_by": "ai-observability Story 3"
+  }
+}

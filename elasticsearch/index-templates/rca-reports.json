@@ -1,0 +1,12 @@
+{
+  "index_patterns": ["rca-reports*"],
+  "data_stream": {},
+  "priority": 200,
+  "composed_of": [
+    "rca-reports-fields"
+  ],
+  "_meta": {
+    "description": "Data stream template cho rca-reports (output Story 2 RCA agent)",
+    "managed_by": "ai-observability Story 2"
+  }
+}

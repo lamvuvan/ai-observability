@@ -1,0 +1,22 @@
+{
+  "template": {
+    "mappings": {
+      "properties": {
+        "airflow": {
+          "properties": {
+            "dag_id":         { "type": "keyword" },
+            "task_id":        { "type": "keyword" },
+            "run_id":         { "type": "keyword" },
+            "try_number":     { "type": "integer" },
+            "execution_date": { "type": "date" },
+            "map_index":      { "type": "integer" }
+          }
+        }
+      }
+    }
+  },
+  "_meta": {
+    "description": "Airflow-specific fields",
+    "managed_by": "ai-observability Story 1"
+  }
+}

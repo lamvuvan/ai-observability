@@ -1,0 +1,20 @@
+{
+  "index_patterns": ["logs-airflow-*"],
+  "data_stream": {},
+  "priority": 200,
+  "composed_of": [
+    "logs-observability-common",
+    "logs-airflow-fields"
+  ],
+  "template": {
+    "settings": {
+      "index": {
+        "default_pipeline": "logs-airflow-parse"
+      }
+    }
+  },
+  "_meta": {
+    "description": "Data stream template cho logs-airflow-* (worker, scheduler...)",
+    "managed_by": "ai-observability Story 1"
+  }
+}

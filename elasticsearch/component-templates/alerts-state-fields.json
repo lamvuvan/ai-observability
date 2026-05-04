@@ -1,0 +1,32 @@
+{
+  "template": {
+    "settings": {
+      "index": {
+        "number_of_shards": 1,
+        "number_of_replicas": 1,
+        "refresh_interval": "1s"
+      }
+    },
+    "mappings": {
+      "dynamic": "strict",
+      "_source": { "enabled": true },
+      "properties": {
+        "dedup_key":      { "type": "keyword" },
+        "first_fired_at": { "type": "date" },
+        "last_fired_at":  { "type": "date" },
+        "fire_count":     { "type": "integer" },
+        "last_severity":  { "type": "keyword" },
+        "state":          { "type": "keyword" },
+        "slack_thread_ts":{ "type": "keyword" },
+        "jira_issue_key": { "type": "keyword" },
+        "last_alert_id":  { "type": "keyword" },
+        "cluster":        { "type": "keyword" },
+        "env":            { "type": "keyword" }
+      }
+    }
+  },
+  "_meta": {
+    "description": "Mutable state per dedup_key for alert continuation (Story 3)",
+    "managed_by": "ai-observability Story 3"
+  }
+}

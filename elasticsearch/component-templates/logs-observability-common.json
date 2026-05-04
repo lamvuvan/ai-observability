@@ -1,0 +1,82 @@
+{
+  "template": {
+    "settings": {
+      "index": {
+        "number_of_shards": 1,
+        "number_of_replicas": 1,
+        "codec": "best_compression",
+        "refresh_interval": "10s",
+        "lifecycle": {
+          "name": "logs-30d"
+        }
+      }
+    },
+    "mappings": {
+      "dynamic": "false",
+      "_source": { "enabled": true },
+      "properties": {
+        "@timestamp": { "type": "date" },
+        "message":    { "type": "text", "fields": { "keyword": { "type": "keyword", "ignore_above": 32766 } } },
+
+        "service": {
+          "properties": {
+            "type": { "type": "keyword" },
+            "node": { "type": "keyword" }
+          }
+        },
+        "event": {
+          "properties": {
+            "dataset": { "type": "keyword" },
+            "original": { "type": "keyword", "index": false, "doc_values": false }
+          }
+        },
+        "host": {
+          "properties": {
+            "name": { "type": "keyword" },
+            "ip":   { "type": "ip" },
+            "hostname": { "type": "keyword" },
+            "architecture": { "type": "keyword" },
+            "os": {
+              "properties": {
+                "name": { "type": "keyword" },
+                "version": { "type": "keyword" }
+              }
+            }
+          }
+        },
+        "log": {
+          "properties": {
+            "level":  { "type": "keyword" },
+            "logger": { "type": "keyword" },
+            "file": {
+              "properties": {
+                "path": { "type": "keyword" }
+              }
+            }
+          }
+        },
+        "labels": {
+          "properties": {
+            "env":     { "type": "keyword" },
+            "cluster": { "type": "keyword" }
+          }
+        },
+        "trace": {
+          "properties": {
+            "id": { "type": "keyword" }
+          }
+        },
+        "agent": {
+          "properties": {
+            "type":    { "type": "keyword" },
+            "version": { "type": "keyword" }
+          }
+        }
+      }
+    }
+  },
+  "_meta": {
+    "description": "Common ECS fields for all observability logs (Airflow/Spark/HDFS)",
+    "managed_by": "ai-observability Story 1"
+  }
+}

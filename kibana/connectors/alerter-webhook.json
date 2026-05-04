@@ -1,0 +1,14 @@
+{
+  "name": "ai-observability alerter webhook",
+  "connector_type_id": ".webhook",
+  "config": {
+    "url": "${ALERTER_WEBHOOK_URL}",
+    "method": "post",
+    "headers": {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer ${ALERTER_WEBHOOK_TOKEN_PLACEHOLDER}"
+    },
+    "hasAuth": false
+  },
+  "secrets": {}
+}

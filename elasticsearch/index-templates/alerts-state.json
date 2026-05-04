@@ -1,0 +1,11 @@
+{
+  "index_patterns": ["alerts-state"],
+  "priority": 250,
+  "composed_of": [
+    "alerts-state-fields"
+  ],
+  "_meta": {
+    "description": "Regular index (not data stream) — 1 doc per dedup_key, mutable. Higher priority than alerts-events* template.",
+    "managed_by": "ai-observability Story 3"
+  }
+}

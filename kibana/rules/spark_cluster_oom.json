@@ -1,0 +1,38 @@
+{
+  "name": "Spark cluster-wide OOM pressure",
+  "tags": ["ai-observability", "story-3", "spark"],
+  "rule_type_id": ".es-query",
+  "consumer": "alerts",
+  "schedule": { "interval": "5m" },
+  "params": {
+    "searchType": "esQuery",
+    "timeWindowSize": 10,
+    "timeWindowUnit": "m",
+    "threshold": [5],
+    "thresholdComparator": ">=",
+    "size": 10,
+    "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"bool\":{\"should\":[{\"match_phrase\":{\"message\":\"OutOfMemoryError\"}},{\"match_phrase\":{\"message\":\"ExecutorLostFailure\"}},{\"match_phrase\":{\"message\":\"Java heap space\"}}],\"minimum_should_match\":1}}]}},\"aggs\":{\"distinct_apps\":{\"cardinality\":{\"field\":\"spark.app_id\"}}}}",
+    "index": ["logs-spark-*"],
+    "timeField": "@timestamp",
+    "groupBy": "all",
+    "aggType": "count"
+  },
+  "actions": [
+    {
+      "group": "query matched",
+      "id": "${ALERTER_CONNECTOR_ID}",
+      "params": {
+        "body": "{\n  \"schema_version\": 1,\n  \"rule_name\": \"Spark cluster-wide OOM pressure\",\n  \"rule_id\": \"{{rule.id}}\",\n  \"severity\": \"HIGH\",\n  \"summary\": \"{{context.value}} OOM/ExecutorLost log lines across Spark cluster in 10m — possible cluster pressure\",\n  \"detail\": \"Investigate executor memory config, recent DAG concurrency changes, or YARN scheduler.\",\n  \"grouping_key\": \"spark:cluster\",\n  \"fired_at\": \"{{context.date}}\",\n  \"metric_value\": {{context.value}},\n  \"metric_threshold\": 5,\n  \"kibana_url\": \"{{context.link}}\",\n  \"extra\": {\n    \"matching_documents\": {{context.value}}\n  }\n}"
+      },
+      "frequency": {
+        "summary": false,
+        "notify_when": "onActionGroupChange",
+        "throttle": null
+      }
+    }
+  ],
+  "_meta": {
+    "description": "Alert HIGH khi Spark cluster có >= 5 OOM/executor-lost events trong 10 phút. Cluster-level signal, không per-app (RCA agent đã handle per-task).",
+    "managed_by": "ai-observability Story 3"
+  }
+}

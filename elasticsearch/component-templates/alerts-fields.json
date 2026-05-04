@@ -1,0 +1,56 @@
+{
+  "template": {
+    "settings": {
+      "index": {
+        "number_of_shards": 1,
+        "number_of_replicas": 1,
+        "codec": "best_compression",
+        "refresh_interval": "1s",
+        "lifecycle": {
+          "name": "logs-30d"
+        }
+      }
+    },
+    "mappings": {
+      "dynamic": "strict",
+      "_source": { "enabled": true },
+      "properties": {
+        "@timestamp":     { "type": "date" },
+        "schema_version": { "type": "integer" },
+
+        "alert_id":  { "type": "keyword" },
+        "dedup_key": { "type": "keyword" },
+        "source":    { "type": "keyword" },
+        "severity":  { "type": "keyword" },
+
+        "title":   { "type": "text", "fields": { "keyword": { "type": "keyword", "ignore_above": 256 } } },
+        "summary": { "type": "text", "fields": { "keyword": { "type": "keyword", "ignore_above": 600 } } },
+        "detail":  { "type": "text" },
+
+        "dag_id":       { "type": "keyword" },
+        "task_id":      { "type": "keyword" },
+        "run_id":       { "type": "keyword" },
+        "rca_id":       { "type": "keyword" },
+        "rca_category": { "type": "keyword" },
+        "es_doc_link":  { "type": "keyword", "index": false },
+        "kibana_url":   { "type": "keyword", "index": false },
+
+        "channels_attempted": { "type": "keyword" },
+        "channels_succeeded": { "type": "keyword" },
+        "skip_reason":        { "type": "keyword" },
+        "is_continuation":    { "type": "boolean" },
+        "slack_thread_ts":    { "type": "keyword" },
+        "jira_issue_key":     { "type": "keyword" },
+
+        "error_messages": { "type": "keyword" },
+
+        "cluster": { "type": "keyword" },
+        "env":     { "type": "keyword" }
+      }
+    }
+  },
+  "_meta": {
+    "description": "Audit fields for alert events (Story 3 alerter)",
+    "managed_by": "ai-observability Story 3"
+  }
+}

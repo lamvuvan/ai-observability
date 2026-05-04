@@ -1,0 +1,48 @@
+# Airflow task logs — deploy lên các node chạy airflow-worker / airflow-scheduler
+# Path mặc định: $AIRFLOW_HOME/logs/dag_id=<id>/run_id=<id>/task_id=<id>/attempt=<n>.log
+
+- type: filestream
+  id: airflow-task-logs
+  enabled: true
+  paths:
+    - ${AIRFLOW_HOME:/opt/airflow}/logs/dag_id=*/run_id=*/task_id=*/attempt=*.log
+    - ${AIRFLOW_HOME:/opt/airflow}/logs/dag_id=*/run_id=*/task_id=*/map_index=*/attempt=*.log
+  prospector.scanner.check_interval: 5s
+  close.on_state_change.inactive: 10m
+  ignore_older: 24h
+
+  # Mỗi dòng Airflow bắt đầu bằng "[YYYY-MM-DD" → gom tiếp các dòng không match (stacktrace) vào doc trước
+  parsers:
+    - multiline:
+        type: pattern
+        pattern: '^\[\d{4}-\d{2}-\d{2}'
+        negate: true
+        match: after
+        max_lines: 500
+        timeout: 5s
+
+  fields_under_root: false
+  fields:
+    service:
+      type: airflow
+      node: worker
+
+  processors:
+    # Trích dag_id / run_id / task_id / try_number từ log.file.path
+    - dissect:
+        tokenizer: "%{}/logs/dag_id=%{airflow.dag_id}/run_id=%{airflow.run_id}/task_id=%{airflow.task_id}/attempt=%{airflow.try_number}.log"
+        field: "log.file.path"
+        target_prefix: ""
+        ignore_failure: true
+    # Dynamic-mapped task có map_index trong path
+    - dissect:
+        tokenizer: "%{}/logs/dag_id=%{airflow.dag_id}/run_id=%{airflow.run_id}/task_id=%{airflow.task_id}/map_index=%{airflow.map_index}/attempt=%{airflow.try_number}.log"
+        field: "log.file.path"
+        target_prefix: ""
+        ignore_failure: true
+    - convert:
+        fields:
+          - { from: "airflow.try_number", type: "integer" }
+          - { from: "airflow.map_index", type: "integer" }
+        ignore_missing: true
+        fail_on_error: false

@@ -1,0 +1,74 @@
+{
+  "description": "Parse Spark (log4j) driver/executor log. Extract @timestamp, log.level, log.logger, spark.executor_id, spark.app_name, spark.job_id/stage_id/task_id.",
+  "processors": [
+    {
+      "grok": {
+        "field": "message",
+        "patterns": [
+          "%{DATESTAMP_LOG4J:_tmp.ts} %{LOGLEVEL:log.level}\\s+%{DATA:log.logger}: %{GREEDYDATA:_tmp.msg}"
+        ],
+        "pattern_definitions": {
+          "DATESTAMP_LOG4J": "%{YEAR:_tmp.y}/%{MONTHNUM:_tmp.m}/%{MONTHDAY:_tmp.d} %{HOUR}:%{MINUTE}:%{SECOND}"
+        },
+        "ignore_missing": true,
+        "tag": "grok_spark_line"
+      }
+    },
+    {
+      "date": {
+        "if": "ctx?._tmp?.ts != null",
+        "field": "_tmp.ts",
+        "target_field": "@timestamp",
+        "formats": [ "yy/MM/dd HH:mm:ss" ],
+        "timezone": "Asia/Ho_Chi_Minh",
+        "tag": "parse_ts"
+      }
+    },
+    {
+      "set": {
+        "if": "ctx?._tmp?.msg != null",
+        "field": "message",
+        "value": "{{{_tmp.msg}}}"
+      }
+    },
+    {
+      "uppercase": {
+        "field": "log.level",
+        "ignore_missing": true
+      }
+    },
+    {
+      "grok": {
+        "field": "message",
+        "patterns": [
+          "Running Spark version .* on application %{DATA:spark.app_name}",
+          "Starting executor ID %{DATA:spark.executor_id} on host",
+          "Starting task %{NUMBER:spark.task_id:long}\\.\\d+ in stage %{NUMBER:spark.stage_id:int}\\.\\d+",
+          "Submitting Stage %{NUMBER:spark.stage_id:int}",
+          "Running job %{NUMBER:spark.job_id:int}"
+        ],
+        "ignore_missing": true,
+        "ignore_failure": true,
+        "tag": "extract_spark_ctx"
+      }
+    },
+    {
+      "set": {
+        "if": "ctx?.spark?.executor_id == null && ctx?.service?.node == 'driver'",
+        "field": "spark.executor_id",
+        "value": "driver"
+      }
+    },
+    {
+      "remove": {
+        "field": "_tmp",
+        "ignore_missing": true
+      }
+    }
+  ],
+  "on_failure": [
+    { "set": { "field": "event.kind", "value": "pipeline_error" } },
+    { "set": { "field": "error.message", "value": "{{ _ingest.on_failure_message }}" } },
+    { "set": { "field": "_index", "value": "logs-parse-failures" } }
+  ]
+}

@@ -1,0 +1,64 @@
+{
+  "description": "Parse Airflow task log lines. Input: raw `message` multiline. Output: ECS fields + airflow.*",
+  "processors": [
+    {
+      "grok": {
+        "field": "message",
+        "patterns": [
+          "\\[%{TIMESTAMP_ISO8601:_tmp.ts}\\] \\{%{DATA:log.logger}\\} %{LOGLEVEL:log.level}\\s+-\\s+%{GREEDYDATA:_tmp.msg}"
+        ],
+        "ignore_missing": true,
+        "ignore_failure": false,
+        "tag": "grok_airflow_line"
+      }
+    },
+    {
+      "date": {
+        "if": "ctx?._tmp?.ts != null",
+        "field": "_tmp.ts",
+        "target_field": "@timestamp",
+        "formats": [ "yyyy-MM-dd'T'HH:mm:ss.SSSZZ", "yyyy-MM-dd HH:mm:ss,SSS", "ISO8601" ],
+        "tag": "parse_ts"
+      }
+    },
+    {
+      "set": {
+        "if": "ctx?._tmp?.msg != null",
+        "field": "message",
+        "value": "{{{_tmp.msg}}}"
+      }
+    },
+    {
+      "uppercase": {
+        "field": "log.level",
+        "ignore_missing": true
+      }
+    },
+    {
+      "remove": {
+        "field": "_tmp",
+        "ignore_missing": true
+      }
+    }
+  ],
+  "on_failure": [
+    {
+      "set": {
+        "field": "event.kind",
+        "value": "pipeline_error"
+      }
+    },
+    {
+      "set": {
+        "field": "error.message",
+        "value": "{{ _ingest.on_failure_message }}"
+      }
+    },
+    {
+      "set": {
+        "field": "_index",
+        "value": "logs-parse-failures"
+      }
+    }
+  ]
+}

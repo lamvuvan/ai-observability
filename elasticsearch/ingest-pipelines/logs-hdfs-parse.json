@@ -1,0 +1,68 @@
+{
+  "description": "Parse HDFS log4j log (NameNode/DataNode). Extract @timestamp, log.level, log.logger, hdfs.block_id, hdfs.operation.",
+  "processors": [
+    {
+      "grok": {
+        "field": "message",
+        "patterns": [
+          "%{TIMESTAMP_ISO8601:_tmp.ts} %{LOGLEVEL:log.level}\\s+%{DATA:log.logger}: %{GREEDYDATA:_tmp.msg}"
+        ],
+        "ignore_missing": true,
+        "tag": "grok_hdfs_line"
+      }
+    },
+    {
+      "date": {
+        "if": "ctx?._tmp?.ts != null",
+        "field": "_tmp.ts",
+        "target_field": "@timestamp",
+        "formats": [ "yyyy-MM-dd HH:mm:ss,SSS", "yyyy-MM-dd HH:mm:ss.SSS", "ISO8601" ],
+        "timezone": "Asia/Ho_Chi_Minh",
+        "tag": "parse_ts"
+      }
+    },
+    {
+      "set": {
+        "if": "ctx?._tmp?.msg != null",
+        "field": "message",
+        "value": "{{{_tmp.msg}}}"
+      }
+    },
+    {
+      "uppercase": {
+        "field": "log.level",
+        "ignore_missing": true
+      }
+    },
+    {
+      "grok": {
+        "field": "message",
+        "patterns": [
+          "%{DATA}:(?<hdfs.block_id>blk_-?\\d+_\\d+)"
+        ],
+        "ignore_missing": true,
+        "ignore_failure": true,
+        "tag": "extract_block_id"
+      }
+    },
+    {
+      "script": {
+        "lang": "painless",
+        "source": "def m = ctx.message; if (m == null) return; String op = null; if (m.contains('Received BP-') || m.contains('BLOCK_RECEIVED')) { op = 'BLOCK_RECEIVED'; } else if (m.contains('Deleting block') || m.contains('BLOCK_DELETED')) { op = 'BLOCK_DELETED'; } else if (m.contains('Replicating block') || m.contains('REPLICATION')) { op = 'REPLICATION'; } else if (m.contains('addStoredBlock')) { op = 'BLOCK_ADDED'; } else if (m.contains('allocate')) { op = 'ALLOCATE'; } if (op != null) { if (ctx.hdfs == null) { ctx.hdfs = new HashMap(); } ctx.hdfs.operation = op; }",
+        "ignore_failure": true,
+        "tag": "classify_operation"
+      }
+    },
+    {
+      "remove": {
+        "field": "_tmp",
+        "ignore_missing": true
+      }
+    }
+  ],
+  "on_failure": [
+    { "set": { "field": "event.kind", "value": "pipeline_error" } },
+    { "set": { "field": "error.message", "value": "{{ _ingest.on_failure_message }}" } },
+    { "set": { "field": "_index", "value": "logs-parse-failures" } }
+  ]
+}

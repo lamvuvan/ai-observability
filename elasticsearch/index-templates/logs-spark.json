@@ -1,0 +1,20 @@
+{
+  "index_patterns": ["logs-spark-*"],
+  "data_stream": {},
+  "priority": 200,
+  "composed_of": [
+    "logs-observability-common",
+    "logs-spark-fields"
+  ],
+  "template": {
+    "settings": {
+      "index": {
+        "default_pipeline": "logs-spark-parse"
+      }
+    }
+  },
+  "_meta": {
+    "description": "Data stream template cho logs-spark-* (driver, executor)",
+    "managed_by": "ai-observability Story 1"
+  }
+}

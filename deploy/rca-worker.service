@@ -1,0 +1,33 @@
+[Unit]
+Description=AI Observability — RCA worker (Story 2)
+Documentation=file:///opt/ai-observability/docs/RCA-RUNBOOK.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=rca
+Group=rca
+WorkingDirectory=/opt/ai-observability
+EnvironmentFile=/etc/default/rca-worker
+ExecStart=/opt/ai-observability/.venv/bin/rca-worker
+Restart=always
+RestartSec=5
+# Cap memory để tránh runaway prompt size
+MemoryMax=1G
+# Tin cậy SIGTERM giữa LLM call (worker tự drain trong _RUNNING loop)
+TimeoutStopSec=120
+KillSignal=SIGTERM
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=rca-worker
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/var/log/rca-worker
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

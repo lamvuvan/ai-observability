@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(chmod +x /Users/lamvu/workspace/ai-observability/deploy/*.sh)",
+      "Bash(chmod +x /Users/lamvu/workspace/ai-observability/benchmark/*.sh /Users/lamvu/workspace/ai-observability/benchmark/*.py)",
+      "Bash(python3 -c 'import json,sys; json.load\\(open\\('\\\\''__TRACKED_VAR__'\\\\''\\)\\)')",
+      "Bash(python3 -c 'import yaml,sys; yaml.safe_load_all\\(open\\('\\\\''__TRACKED_VAR__'\\\\''\\)\\)')",
+      "Bash(bash -n deploy/bootstrap-es.sh)",
+      "Bash(bash -n deploy/install-filebeat.sh)",
+      "Bash(bash -n benchmark/run-pilot.sh)",
+      "Bash(python3 -c \"import ast; ast.parse\\(open\\('benchmark/measure-latency.py'\\).read\\(\\)\\)\")"
+    ]
+  }
+}

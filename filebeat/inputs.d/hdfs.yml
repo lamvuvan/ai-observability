@@ -1,0 +1,47 @@
+# HDFS NameNode + DataNode logs — deploy lên node chạy HDFS
+# Path mặc định: $HADOOP_LOG_DIR/hadoop-<user>-<component>-<host>.log
+
+- type: filestream
+  id: hdfs-namenode-logs
+  enabled: true
+  paths:
+    - ${HADOOP_LOG_DIR:/var/log/hadoop}/hadoop-*-namenode-*.log
+  prospector.scanner.check_interval: 5s
+  ignore_older: 24h
+  parsers:
+    - multiline:
+        type: pattern
+        # log4j chuẩn: "YYYY-MM-DD HH:MM:SS,mmm LEVEL logger: msg"
+        pattern: '^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}'
+        negate: true
+        match: after
+        max_lines: 500
+        timeout: 5s
+  fields:
+    service:
+      type: hdfs
+      node: namenode
+    hdfs:
+      component: namenode
+
+- type: filestream
+  id: hdfs-datanode-logs
+  enabled: true
+  paths:
+    - ${HADOOP_LOG_DIR:/var/log/hadoop}/hadoop-*-datanode-*.log
+  prospector.scanner.check_interval: 5s
+  ignore_older: 24h
+  parsers:
+    - multiline:
+        type: pattern
+        pattern: '^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}'
+        negate: true
+        match: after
+        max_lines: 500
+        timeout: 5s
+  fields:
+    service:
+      type: hdfs
+      node: datanode
+    hdfs:
+      component: datanode

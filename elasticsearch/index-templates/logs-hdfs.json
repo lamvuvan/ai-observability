@@ -1,0 +1,20 @@
+{
+  "index_patterns": ["logs-hdfs-*"],
+  "data_stream": {},
+  "priority": 200,
+  "composed_of": [
+    "logs-observability-common",
+    "logs-hdfs-fields"
+  ],
+  "template": {
+    "settings": {
+      "index": {
+        "default_pipeline": "logs-hdfs-parse"
+      }
+    }
+  },
+  "_meta": {
+    "description": "Data stream template cho logs-hdfs-* (namenode, datanode)",
+    "managed_by": "ai-observability Story 1"
+  }
+}

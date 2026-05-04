@@ -1,0 +1,55 @@
+# Spark logs — deploy lên node chạy Spark driver (standalone / YARN client) và YARN NodeManager
+# - Driver: $SPARK_LOG_DIR/spark-*.out
+# - Executor (YARN): /var/log/hadoop-yarn/containers/application_*/container_*/stderr|stdout
+
+# ---------- Spark driver ----------
+- type: filestream
+  id: spark-driver-logs
+  enabled: true
+  paths:
+    - ${SPARK_LOG_DIR:/var/log/spark}/spark-*-org.apache.spark.deploy.*.out
+    - ${SPARK_LOG_DIR:/var/log/spark}/spark-*-driver-*.out
+  prospector.scanner.check_interval: 5s
+  ignore_older: 24h
+  parsers:
+    - multiline:
+        type: pattern
+        # log4j Spark: "YY/MM/DD HH:MM:SS LEVEL logger: msg"
+        pattern: '^\d{2}/\d{2}/\d{2} \d{2}:\d{2}:\d{2}'
+        negate: true
+        match: after
+        max_lines: 500
+        timeout: 5s
+  fields:
+    service:
+      type: spark
+      node: driver
+
+# ---------- Spark executor (YARN containers) ----------
+- type: filestream
+  id: spark-executor-logs
+  enabled: true
+  paths:
+    - /var/log/hadoop-yarn/containers/application_*/container_*/stderr
+    - /var/log/hadoop-yarn/containers/application_*/container_*/stdout
+  prospector.scanner.check_interval: 5s
+  ignore_older: 24h
+  parsers:
+    - multiline:
+        type: pattern
+        pattern: '^\d{2}/\d{2}/\d{2} \d{2}:\d{2}:\d{2}'
+        negate: true
+        match: after
+        max_lines: 500
+        timeout: 5s
+  fields:
+    service:
+      type: spark
+      node: executor
+  processors:
+    # /var/log/hadoop-yarn/containers/application_1713600000000_0042/container_1713600000000_0042_01_000007/stderr
+    - dissect:
+        tokenizer: "/var/log/hadoop-yarn/containers/%{spark.app_id}/%{spark.container_id}/%{}"
+        field: "log.file.path"
+        target_prefix: ""
+        ignore_failure: true
